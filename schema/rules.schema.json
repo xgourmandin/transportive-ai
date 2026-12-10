@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RulesFile",
+  "description": "`spec/rules/*.yaml`",
+  "type": "object",
+  "properties": {
+    "domain": {
+      "description": "Domain applied to every rule in the file that does not set its own.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Rule"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "rules"
+  ],
+  "$defs": {
+    "Example": {
+      "type": "object",
+      "properties": {
+        "given": {
+          "type": "object",
+          "additionalProperties": true,
+          "default": {}
+        },
+        "then": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "then"
+      ]
+    },
+    "Rule": {
+      "type": "object",
+      "properties": {
+        "applies_in": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "approved_by": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "decision": {
+          "description": "Values this rule sets on named decision points.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "domain": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "examples": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Example"
+          }
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RuleKind"
+        },
+        "precedence": {
+          "description": "Higher wins when contextual rules disagree in the same context.",
+          "type": "integer",
+          "format": "int64",
+          "default": 0
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "statement": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RuleStatus"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "statement",
+        "kind",
+        "decision",
+        "status"
+      ]
+    },
+    "RuleKind": {
+      "oneOf": [
+        {
+          "description": "Holds in every context and can never be overridden.",
+          "type": "string",
+          "const": "invariant"
+        },
+        {
+          "description": "Holds only in the contexts listed in `applies_in`.",
+          "type": "string",
+          "const": "contextual"
+        }
+      ]
+    },
+    "RuleStatus": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "approved",
+        "deprecated"
+      ]
+    },
+    "Source": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "type": {
+          "description": "code, doc, ticket, interview...",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "ref"
+      ]
+    }
+  }
+}

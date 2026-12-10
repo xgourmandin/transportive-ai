@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TransitionsFile",
+  "description": "`spec/transitions/*.yaml`",
+  "type": "object",
+  "properties": {
+    "transitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Transition"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "transitions"
+  ],
+  "$defs": {
+    "Transition": {
+      "description": "Moving an entity from one context to another (e.g. a contract upgrade).",
+      "type": "object",
+      "properties": {
+        "carries": {
+          "description": "Decision points whose value must stay the same across the move.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "changes": {
+          "description": "Decision points whose value is expected to change.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "forbidden": {
+          "description": "The move is not allowed at all.",
+          "type": "boolean",
+          "default": false
+        },
+        "from": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "from",
+        "to"
+      ]
+    }
+  }
+}

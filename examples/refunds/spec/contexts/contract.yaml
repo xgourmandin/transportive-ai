@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../schema/contexts.schema.json
+contexts:
+  - id: contract
+    description: Any customer contract.
+  - id: contract.standard
+    description: Standard contract, paid up front, no proration.
+    when: { contract.type: standard }
+    extends: [contract]
+  - id: contract.prorated
+    description: Contract billed per period and refunded pro rata.
+    when: { contract.type: prorated }
+    extends: [contract]

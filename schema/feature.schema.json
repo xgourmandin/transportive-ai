@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FeatureFile",
+  "description": "`spec/features/*.yaml`",
+  "type": "object",
+  "properties": {
+    "feature": {
+      "$ref": "#/$defs/Feature"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "feature"
+  ],
+  "$defs": {
+    "Feature": {
+      "description": "One unit of work for the agents.",
+      "type": "object",
+      "properties": {
+        "contexts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "decision_points": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "open_questions": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "intent",
+        "contexts",
+        "decision_points"
+      ]
+    }
+  }
+}

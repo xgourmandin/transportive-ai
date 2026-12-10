@@ -1,0 +1,3 @@
+# yaml-language-server: $schema=../../../schema/tai.schema.json
+approvers:
+  default: { required: 1, people: [xavier] }
