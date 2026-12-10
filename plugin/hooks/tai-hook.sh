@@ -4,7 +4,8 @@
 # stdin. This script only finds the project and the tai binary.
 #
 #   TAI_SPEC  spec directory, relative to the project (default: spec)
-#   TAI_BIN   tai binary to use (default: `tai` on PATH, then ~/.cargo/bin/tai)
+#   TAI_BIN   tai binary to use (default: `tai` on PATH, then ~/.local/bin/tai,
+#             then ~/.cargo/bin/tai)
 
 event="$1"
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
@@ -21,6 +22,8 @@ bin="${TAI_BIN:-}"
 if [ -z "$bin" ]; then
   if command -v tai >/dev/null 2>&1; then
     bin=tai
+  elif [ -x "$HOME/.local/bin/tai" ]; then
+    bin="$HOME/.local/bin/tai"
   elif [ -x "$HOME/.cargo/bin/tai" ]; then
     bin="$HOME/.cargo/bin/tai"
   fi
@@ -34,8 +37,9 @@ if [ -z "$bin" ]; then
   fi
   echo "tai hooks: the tai CLI is not installed, so edits in this tai project are blocked." \
     "Install it yourself (for example with ! in Claude Code):" \
-    "cargo install --git https://github.com/xgourmandin/transportive-ai tai" \
-    "(or 'cargo install --path tai' from a clone), then retry. Set TAI_BIN if it is installed elsewhere." >&2
+    "gh release download -R xgourmandin/transportive-ai -p install.sh -O - | sh" \
+    "(or 'cargo install --git https://github.com/xgourmandin/transportive-ai tai'), then retry." \
+    "Set TAI_BIN if it is installed elsewhere." >&2
   exit 2
 fi
 
