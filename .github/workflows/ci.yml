@@ -108,5 +108,7 @@ jobs:
             done
           done
           exit $status
-      - name: Shellcheck hook wrapper
-        run: shellcheck plugin/hooks/tai-hook.sh
+      - name: Shellcheck hook wrapper and scripts
+        run: shellcheck plugin/hooks/tai-hook.sh scripts/*.sh
+      - name: tai and plugin versions match
+        run: scripts/version.sh check

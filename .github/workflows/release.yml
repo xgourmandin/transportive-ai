@@ -1,0 +1,133 @@
+name: Release
+
+# Push a semver tag (vX.Y.Z, or vX.Y.Z-rc.1 for a pre-release) to build the
+# tai CLI for Linux, macOS and Windows and publish a GitHub release with the
+# binaries, the Claude Code plugin as a zip, and SHA256SUMS.
+#
+#   scripts/version.sh set 0.5.0 && git commit -am "Release 0.5.0"
+#   git tag v0.5.0 && git push origin main v0.5.0
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify version and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tag matches tai and plugin versions
+        run: scripts/version.sh check "$GITHUB_REF_NAME"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --locked
+      - name: Example spec
+        run: |
+          cargo build --locked
+          ./target/debug/tai --spec examples/refunds/spec check --strict
+          ./target/debug/tai --spec examples/refunds/spec trace verify
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Static Linux binaries, cross-compiled with cargo-zigbuild.
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest, zig: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-latest, zig: true }
+          # Both macOS architectures build on the Apple Silicon runner.
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Install cargo-zigbuild
+        if: matrix.zig
+        run: pip install cargo-zigbuild
+      - name: Build
+        shell: bash
+        run: |
+          if [ "${{ matrix.zig }}" = "true" ]; then
+            cargo zigbuild --release --locked -p tai --target ${{ matrix.target }}
+          else
+            cargo build --release --locked -p tai --target ${{ matrix.target }}
+          fi
+      - name: Smoke test
+        if: matrix.target != 'x86_64-apple-darwin' && matrix.target != 'aarch64-unknown-linux-musl'
+        shell: bash
+        run: ./target/${{ matrix.target }}/release/tai --version
+      - name: Package
+        shell: bash
+        run: |
+          name="tai-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          mkdir -p dist
+          cp README.md dist/
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp target/${{ matrix.target }}/release/tai.exe dist/
+            (cd dist && 7z a -tzip "../$name.zip" tai.exe README.md >/dev/null)
+          else
+            cp target/${{ matrix.target }}/release/tai dist/
+            tar -czf "$name.tar.gz" -C dist tai README.md
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tai-${{ matrix.target }}
+          path: tai-${{ github.ref_name }}-${{ matrix.target }}.*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Package the Claude Code plugin
+        run: |
+          (cd plugin && zip -qr "../dist/tai-plugin-${GITHUB_REF_NAME}.zip" .)
+          cp scripts/install.sh dist/install.sh
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "tai $GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag \
+            $prerelease

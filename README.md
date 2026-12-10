@@ -33,7 +33,59 @@ The process the plugin enforces:
 
 ## Install
 
-The CLI (needed by the plugin's hooks):
+Every release (`vX.Y.Z` tag) publishes, on the
+[releases page](https://github.com/xgourmandin/transportive-ai/releases):
+
+| Asset | What it is |
+| --- | --- |
+| `tai-vX.Y.Z-x86_64-unknown-linux-musl.tar.gz` | Linux x86_64, static binary |
+| `tai-vX.Y.Z-aarch64-unknown-linux-musl.tar.gz` | Linux arm64, static binary |
+| `tai-vX.Y.Z-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon |
+| `tai-vX.Y.Z-x86_64-apple-darwin.tar.gz` | macOS Intel |
+| `tai-vX.Y.Z-x86_64-pc-windows-msvc.zip` | Windows x86_64 |
+| `tai-plugin-vX.Y.Z.zip` | The Claude Code plugin, same version |
+| `install.sh` | Installer for Linux and macOS |
+| `SHA256SUMS` | Checksums of all of the above |
+
+The CLI and the plugin share one version. Install the same version of both.
+
+### 1. The `tai` CLI
+
+The plugin's hooks call `tai`, so install it first.
+
+**Linux and macOS, with the installer.** It picks the right archive,
+checks it against `SHA256SUMS` and installs `tai` to `~/.local/bin` (or
+`--dir DIR`, or `$TAI_INSTALL_DIR`). While the repository is private,
+download through the GitHub CLI, signed in with access to the repository:
+
+```sh
+gh release download -R xgourmandin/transportive-ai -p install.sh -O - | sh
+# a specific version:
+gh release download v0.4.0 -R xgourmandin/transportive-ai -p install.sh -O - | sh -s -- --version v0.4.0
+```
+
+Once the repository is public, `curl` works without `gh`:
+
+```sh
+curl -fsSL https://github.com/xgourmandin/transportive-ai/releases/latest/download/install.sh | sh
+```
+
+**By hand** (any OS): download your platform's archive and `SHA256SUMS`,
+check, unpack, and put `tai` on your `PATH`:
+
+```sh
+gh release download v0.4.0 -R xgourmandin/transportive-ai \
+  -p 'tai-v0.4.0-aarch64-apple-darwin.tar.gz' -p SHA256SUMS
+grep aarch64-apple-darwin SHA256SUMS | shasum -a 256 --check   # Linux: sha256sum --check
+tar -xzf tai-v0.4.0-aarch64-apple-darwin.tar.gz
+mv tai ~/.local/bin/
+tai --version
+```
+
+On Windows, unzip `tai.exe` into a folder on your `PATH`. The plugin's hooks
+run through `sh`, so Claude Code on Windows needs Git for Windows (Git Bash).
+
+**From source** (needs Rust):
 
 ```sh
 cargo install --git https://github.com/xgourmandin/transportive-ai tai
@@ -41,20 +93,55 @@ cargo install --git https://github.com/xgourmandin/transportive-ai tai
 cargo install --path tai
 ```
 
-The Claude Code plugin, from inside Claude Code:
+The hooks look for `tai` on `PATH`, then in `~/.local/bin` and
+`~/.cargo/bin`. Set `TAI_BIN` to use a binary elsewhere.
+
+### 2. The Claude Code plugin
+
+From the marketplace in this repository, pinned to the release that matches
+your `tai`:
 
 ```
-/plugin marketplace add xgourmandin/transportive-ai
+/plugin marketplace add xgourmandin/transportive-ai#v0.4.0
 /plugin install tai@transportive-ai
 ```
 
-(On Claude Code 2.1.275 or later, in one step:
-`/plugin install tai --marketplace xgourmandin/transportive-ai`.)
+Leave out `#v0.4.0` to follow `main` instead. Claude Code clones the
+repository with your own git credentials, so while it is private, sign in
+first (`gh auth login`, then `gh auth setup-git`). To move to a new release,
+remove the marketplace and add it again at the new tag, or, if you follow
+`main`, run `/plugin marketplace update transportive-ai`. Each release bumps
+the plugin's `version`, which is how Claude Code notices the update.
 
-Then add [`plugin/templates/CLAUDE.md`](plugin/templates/CLAUDE.md) to your
+Without git access to the repository, use the zip from the release instead:
+
+```sh
+gh release download v0.4.0 -R xgourmandin/transportive-ai -p 'tai-plugin-v0.4.0.zip'
+unzip tai-plugin-v0.4.0.zip -d ~/.claude/tai-plugin
+claude --plugin-dir ~/.claude/tai-plugin
+```
+
+### 3. Your repository
+
+Add [`plugin/templates/CLAUDE.md`](plugin/templates/CLAUDE.md) to your
 repository's `CLAUDE.md`, and add `.tai/` to `.gitignore` (tai also writes a
 `.tai/.gitignore` itself). Commit `trace/`: trace records are part of the
 history.
+
+### Releasing (maintainers)
+
+```sh
+scripts/version.sh set 0.5.0        # tai/Cargo.toml, Cargo.lock and plugin.json
+git commit -am "Release 0.5.0"
+git tag v0.5.0
+git push origin main v0.5.0
+```
+
+The [release workflow](.github/workflows/release.yml) checks that the tag
+matches both versions and runs the tests. It then builds the five binaries
+and publishes the release with the plugin zip, `install.sh` and
+`SHA256SUMS`. A tag with a suffix, such as `v0.5.0-rc.1`, is published as a
+pre-release. CI also fails if the CLI and plugin versions drift apart.
 
 ## Spec layout
 
