@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../../../../schema/rules.schema.json
+domain: refunds
+rules:
+  - id: R-REFUND-001
+    statement: A refund for an order is executed at most once.
+    kind: invariant
+    decision: { duplicate_execution: forbidden }
+    examples:
+      - given: { order: O1, refunds_executed: 1 }
+        when: request_refund
+        then: { rejected: already_refunded }
+    source: { type: interview, ref: "ops team, 2026-11" }
+    status: approved
+    approved_by: [xavier]
+
+  - id: R-REFUND-002
+    statement: Standard contracts refund the full amount paid.
+    kind: contextual
+    applies_in: [contract.standard]
+    decision: { refund_amount: full }
+    examples:
+      - given: { paid: 120.00 }
+        when: request_refund
+        then: { refund: 120.00 }
+    source: { type: doc, ref: "terms-of-sale.md#refunds" }
+    status: approved
+    approved_by: [xavier]
+
+  - id: R-REFUND-003
+    statement: Prorated contracts refund the unused share of the period.
+    kind: contextual
+    applies_in: [contract.prorated]
+    decision: { refund_amount: prorated }
+    examples:
+      - given: { paid: 120.00, days_used: 10, period_days: 30 }
+        when: request_refund
+        then: { refund: 80.00 }
+    source: { type: doc, ref: "terms-of-sale.md#prorated" }
+    status: approved
+    approved_by: [xavier]

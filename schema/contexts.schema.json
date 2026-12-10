@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContextsFile",
+  "description": "`spec/contexts/*.yaml`",
+  "type": "object",
+  "properties": {
+    "contexts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Context"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contexts"
+  ],
+  "$defs": {
+    "Context": {
+      "description": "A situation that changes behaviour (contract type, tenant, country...).",
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "extends": {
+          "description": "Parent contexts: rules that apply to a parent apply here too.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "type": "string"
+        },
+        "when": {
+          "description": "The facts that select this context.",
+          "type": "object",
+          "additionalProperties": true,
+          "default": {}
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    }
+  }
+}

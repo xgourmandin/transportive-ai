@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Config",
+  "description": "`spec/tai.yaml`: project-level configuration.",
+  "type": "object",
+  "properties": {
+    "approvers": {
+      "$ref": "#/$defs/Approvers",
+      "default": {
+        "default": {
+          "people": [],
+          "required": 1
+        },
+        "domains": {}
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ApprovalPolicy": {
+      "type": "object",
+      "properties": {
+        "people": {
+          "description": "Who may approve. Empty means anyone.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "required": {
+          "description": "Number of distinct approvers an approved rule needs.",
+          "type": "integer",
+          "format": "uint",
+          "default": 1,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Approvers": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "Policy used for rules whose domain has no override.",
+          "$ref": "#/$defs/ApprovalPolicy",
+          "default": {
+            "people": [],
+            "required": 1
+          }
+        },
+        "domains": {
+          "description": "Per-domain overrides, keyed by domain name.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ApprovalPolicy"
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
