@@ -12,3 +12,5 @@ pub mod load;
 pub mod model;
 pub mod pack;
 pub mod session;
+pub mod testgen;
+pub mod testrun;

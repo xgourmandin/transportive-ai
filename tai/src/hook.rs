@@ -10,6 +10,7 @@ use crate::check;
 use crate::load;
 use crate::model::Config;
 use crate::session::{self, Active};
+use crate::testrun;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -474,8 +475,30 @@ pub fn stop(g: &Guard, input: &HookInput) -> StopDecision {
                  still matches .tai/context/{f}.md (or `tai stop` if the feature is done)."
             ));
         }
-        // TODO(phase 3): run the tests generated from the rules' examples
-        // (`tests/spec`) for the active feature here, and block on failures.
+        // The tests generated from the spec (`tests:` in spec/tai.yaml).
+        match testrun::run(&spec, &g.spec_dir, f, true) {
+            testrun::Outcome::NotConfigured | testrun::Outcome::Passed => {}
+            testrun::Outcome::Stale(files) => {
+                return StopDecision::Block(format!(
+                    "The generated tests for {f} are out of date ({}). Run `tai gen-tests {f}` \
+                     (never edit them by hand), then make them pass.",
+                    files.join(", ")
+                ));
+            }
+            testrun::Outcome::Failed {
+                command,
+                status,
+                output,
+            } => {
+                return StopDecision::Block(format!(
+                    "The tests generated from the spec fail for {f}: `{command}` ({status}). \
+                     Fix the business code or the adapter (tests/tai-adapter.ts) so it calls the real \
+                     code; never edit the generated tests. If a test looks wrong, the spec is wrong: \
+                     tell the user instead of working around it. Output (tail):\n{}",
+                    testrun::tail(&output)
+                ));
+            }
+        }
         return StopDecision::Allow;
     }
     let (spec, mut diags) = load::load(&g.spec_dir);

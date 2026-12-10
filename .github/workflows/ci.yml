@@ -46,6 +46,8 @@ jobs:
         run: ./target/debug/tai --spec examples/refunds/spec check --strict
       - name: Gate the example feature
         run: ./target/debug/tai --spec examples/refunds/spec check --feature F-007 --strict
+      - name: Generated tests of the example are current
+        run: ./target/debug/tai --spec examples/refunds/spec gen-tests F-007 --check
       - name: JSON Schemas match the Rust types
         run: |
           ./target/debug/tai schema --out schema
@@ -53,6 +55,27 @@ jobs:
             echo "::error::schema/ is out of date. Run 'tai schema --out schema' and commit the result."
             exit 1
           }
+
+  typescript-example:
+    name: TypeScript example (generated tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/refunds
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: examples/refunds/package-lock.json
+      - run: npm ci
+      - name: Type check (code, adapter, generated tests)
+        run: npx tsc --noEmit
+      - name: Gherkin scenarios (cucumber-js)
+        run: npx cucumber-js
+      - name: Invariant property tests (fast-check)
+        run: node --test tests/spec/*.invariants.test.ts
 
   plugin:
     name: Plugin files

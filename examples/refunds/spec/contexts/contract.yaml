@@ -10,3 +10,7 @@ contexts:
     description: Contract billed per period and refunded pro rata.
     when: { contract.type: prorated }
     extends: [contract]
+  - id: contract.prorated.used_up
+    description: Prorated contract whose period is fully used (days_used >= period_days).
+    when: { contract.type: prorated, period_used_up: true }
+    extends: [contract.prorated]

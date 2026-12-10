@@ -8,6 +8,7 @@ use crate::check::{self, Cell};
 use crate::diag::{self, Diagnostic};
 use crate::load::{self, Spec};
 use crate::pack;
+use crate::testgen;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -80,6 +81,9 @@ pub enum Started {
     Ok {
         active: Active,
         pack_path: PathBuf,
+        /// Generated test files rewritten by this start (only when
+        /// `tests:` is configured), relative to the project directory.
+        generated: Vec<PathBuf>,
         spec: Box<Spec>,
         diags: Vec<Diagnostic>,
         cells: Vec<Cell>,
@@ -92,8 +96,9 @@ pub enum Started {
     },
 }
 
-/// Gates the feature and, if clean, writes its context pack and makes it
-/// the active feature.
+/// Gates the feature and, if clean, writes its context pack, regenerates
+/// its tests when `tests:` is configured (so the agent always starts from
+/// the current locked tests), and makes it the active feature.
 pub fn start(spec_dir: &Path, feature: &str) -> io::Result<Started> {
     let (spec, diags, cells) = gate(spec_dir, feature);
     if diag::has_errors(&diags) {
@@ -105,6 +110,13 @@ pub fn start(spec_dir: &Path, feature: &str) -> io::Result<Started> {
     }
     let root = project_root(spec_dir);
     let p = pack::build(&spec, feature).expect("feature exists after a clean check");
+    let generated = match &spec.config.tests {
+        Some(t) => {
+            let files = testgen::generate(&spec, feature, t.runner).map_err(io::Error::other)?;
+            testgen::write(&root, &files)?
+        }
+        None => vec![],
+    };
     let pack_path = context_path(&root, feature);
     fs::create_dir_all(pack_path.parent().unwrap())?;
     // Keep tai's working files out of version control by default.
@@ -125,6 +137,7 @@ pub fn start(spec_dir: &Path, feature: &str) -> io::Result<Started> {
     Ok(Started::Ok {
         active,
         pack_path,
+        generated,
         spec: Box::new(spec),
         diags,
         cells,

@@ -21,7 +21,7 @@
             "type": "command",
             "command": "sh",
             "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/tai-hook.sh", "stop"],
-            "timeout": 60
+            "timeout": 300
           }
         ]
       }

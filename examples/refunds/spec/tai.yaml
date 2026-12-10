@@ -1,3 +1,11 @@
 # yaml-language-server: $schema=../../../schema/tai.schema.json
 approvers:
   default: { required: 1, people: [xavier] }
+# Generated tests (tai gen-tests) and how to run them (tai test, Stop hook).
+# Commands run from the project directory (examples/refunds).
+tests:
+  runner: cucumber-js
+  commands:
+    - npx tsc --noEmit
+    - npx cucumber-js
+    - node --test tests/spec/*.invariants.test.ts
