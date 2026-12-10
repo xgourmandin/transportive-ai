@@ -1,0 +1,27 @@
+[
+  {
+    "rule": "R-REFUND-001",
+    "verdict": "satisfied",
+    "evidence": "src/refund.ts:33 - request() returns { rejected: \"already_refunded\" } once a refund was executed for the order"
+  },
+  {
+    "rule": "R-REFUND-002",
+    "verdict": "satisfied",
+    "evidence": "src/refund.ts:50 - standard contracts refund req.paid"
+  },
+  {
+    "rule": "R-REFUND-003",
+    "verdict": "satisfied",
+    "evidence": "src/refund.ts:53 - prorated contracts refund paid * (period - used) / period"
+  },
+  {
+    "rule": "R-REFUND-004",
+    "verdict": "satisfied",
+    "evidence": "src/refund.ts:59 - used >= period returns 0"
+  },
+  {
+    "rule": "R-REFUND-005",
+    "verdict": "satisfied",
+    "evidence": "src/refund.ts:38 - an amount outside 0..paid throws before the refund is recorded"
+  }
+]

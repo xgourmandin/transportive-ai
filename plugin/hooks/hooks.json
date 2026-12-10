@@ -1,5 +1,5 @@
 {
-  "description": "tai: business code only for an active feature whose check is green; approved rules frozen; approvals confirmed by a human",
+  "description": "tai: business code only for an active feature whose check is green; approved rules frozen; approvals confirmed by a human; generated tests and traces written only by tai",
   "hooks": {
     "PreToolUse": [
       {

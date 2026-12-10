@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Trace",
+  "description": "A trace record: `<paths.trace>/<FEATURE>/<stamp>-<hash>.json`.\n\nThe trace is written before the commit that carries it, so it records\nthe commit it was made on (`parent_commit`); the commit links back with\nthe trailer `Trace: <path>` (see `tai trace trailers`).",
+  "type": "object",
+  "properties": {
+    "contexts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "feature": {
+      "type": "string"
+    },
+    "intent": {
+      "type": "string"
+    },
+    "ok": {
+      "description": "Tests passed (or none are configured) and every verdict, if any,\nis `satisfied`. False only with `--allow-failing`.",
+      "type": "boolean"
+    },
+    "parent_commit": {
+      "description": "`git rev-parse HEAD` when recorded: the parent of the commit that\nadds this file. Null outside git.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "recorded_at": {
+      "description": "UTC, RFC 3339.",
+      "type": "string"
+    },
+    "rules": {
+      "description": "The rules governing the feature, by id.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TraceRule"
+      }
+    },
+    "schema": {
+      "description": "Trace format version (1).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "spec_hash": {
+      "description": "Hash of the whole spec when recorded.",
+      "type": "string"
+    },
+    "tests": {
+      "$ref": "#/$defs/TestRecord"
+    },
+    "verdicts": {
+      "description": "The verifier's per-rule verdicts (`--verdicts`), if given.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/Verdict"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "feature",
+    "intent",
+    "contexts",
+    "spec_hash",
+    "recorded_at",
+    "ok",
+    "rules",
+    "tests"
+  ],
+  "$defs": {
+    "CommandRecord": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "default": null
+        },
+        "result": {
+          "$ref": "#/$defs/CommandResult"
+        }
+      },
+      "required": [
+        "command",
+        "result"
+      ]
+    },
+    "CommandResult": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        {
+          "description": "An earlier command failed.",
+          "type": "string",
+          "const": "not_run"
+        }
+      ]
+    },
+    "RuleKind": {
+      "oneOf": [
+        {
+          "description": "Holds in every context and can never be overridden.",
+          "type": "string",
+          "const": "invariant"
+        },
+        {
+          "description": "Holds only in the contexts listed in `applies_in`.",
+          "type": "string",
+          "const": "contextual"
+        }
+      ]
+    },
+    "Scenario": {
+      "description": "A generated test that exercises a rule.",
+      "type": "object",
+      "properties": {
+        "location": {
+          "description": "`file:line`, relative to the project directory.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "location",
+        "name"
+      ]
+    },
+    "TestRecord": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "description": "`tests.commands`, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommandRecord"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/TestResult"
+        },
+        "stale": {
+          "description": "Generated files that differed from the spec (result `stale`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "result",
+        "commands"
+      ]
+    },
+    "TestResult": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        {
+          "description": "The generated tests on disk are not what `tai gen-tests` writes.",
+          "type": "string",
+          "const": "stale"
+        },
+        {
+          "description": "No `tests:` in spec/tai.yaml.",
+          "type": "string",
+          "const": "not_configured"
+        }
+      ]
+    },
+    "TraceRule": {
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "description": "The rule's fingerprint when recorded (see `tai impact`).",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RuleKind"
+        },
+        "scenarios": {
+          "description": "Generated scenarios and property tests that exercise the rule.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Scenario"
+          }
+        },
+        "tags": {
+          "description": "`@rule` tags in the source dirs: `file:line`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "fingerprint",
+        "tags",
+        "scenarios"
+      ]
+    },
+    "Verdict": {
+      "description": "One verdict of the `tai-verifier` subagent.",
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "description": "`path:line` and a one-line reason.",
+          "type": "string",
+          "default": ""
+        },
+        "rule": {
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/VerdictKind"
+        }
+      },
+      "required": [
+        "rule",
+        "verdict"
+      ]
+    },
+    "VerdictKind": {
+      "type": "string",
+      "enum": [
+        "satisfied",
+        "violated",
+        "not evidenced"
+      ]
+    }
+  }
+}

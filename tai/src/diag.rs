@@ -33,6 +33,20 @@ pub enum Code {
     Approval,
     Redundant,
     Unused,
+    /// A feature's latest trace no longer matches its rules (`tai check`).
+    Stale,
+    /// The same, as an error (`tai trace verify`).
+    StaleError,
+    /// An `@rule` tag names a rule the spec does not define (warning).
+    UnknownTag,
+    /// The same, as an error (`tai trace verify`).
+    UnknownTagError,
+    /// A changed file with `@rule` tags has no trace recorded for its rules.
+    Untraced,
+    /// A trace file cannot be read.
+    Trace,
+    /// A feature's latest trace records failing tests or verdicts.
+    TraceFailing,
 }
 
 impl Serialize for Code {
@@ -59,6 +73,13 @@ impl Code {
             Code::Approval => "E-APPROVAL",
             Code::Redundant => "W-REDUNDANT",
             Code::Unused => "W-UNUSED",
+            Code::Stale => "W-STALE",
+            Code::StaleError => "E-STALE",
+            Code::UnknownTag => "W-UNKNOWN-TAG",
+            Code::UnknownTagError => "E-UNKNOWN-TAG",
+            Code::Untraced => "E-UNTRACED",
+            Code::Trace => "E-TRACE",
+            Code::TraceFailing => "W-TRACE-FAILING",
         }
     }
 }

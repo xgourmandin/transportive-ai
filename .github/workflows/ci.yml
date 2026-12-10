@@ -34,10 +34,13 @@ jobs:
         run: cargo test --locked
 
   spec:
-    name: Example spec and schemas
+    name: Example spec, traces and schemas
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          # Full history: `tai trace verify --since` diffs against the base branch.
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build tai
@@ -48,6 +51,13 @@ jobs:
         run: ./target/debug/tai --spec examples/refunds/spec check --feature F-007 --strict
       - name: Generated tests of the example are current
         run: ./target/debug/tai --spec examples/refunds/spec gen-tests F-007 --check
+      - name: Traces of the example are current
+        run: ./target/debug/tai --spec examples/refunds/spec trace verify
+      - name: Changed tagged code has a trace (pull requests)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: ./target/debug/tai --spec examples/refunds/spec trace verify --since "origin/$BASE_REF"
       - name: JSON Schemas match the Rust types
         run: |
           ./target/debug/tai schema --out schema

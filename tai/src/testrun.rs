@@ -6,7 +6,7 @@ use crate::load::Spec;
 use crate::session;
 use crate::testgen;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 
 /// Lines and bytes of failing output kept in a Stop hook reason.
 const TAIL_LINES: usize = 60;
@@ -48,18 +48,7 @@ pub fn run(spec: &Spec, spec_dir: &Path, feature: &str, capture: bool) -> Outcom
         if !capture {
             eprintln!("$ {cmd}");
         }
-        let mut c = shell(cmd, capture);
-        c.current_dir(&root);
-        let result = if capture {
-            c.env("NO_COLOR", "1")
-                .stdin(Stdio::null())
-                .stderr(Stdio::null())
-                .output()
-                .map(|o| (o.status, String::from_utf8_lossy(&o.stdout).into_owned()))
-        } else {
-            c.status().map(|s| (s, String::new()))
-        };
-        match result {
+        match exec(cmd, &root, capture) {
             Ok((status, _)) if status.success() => {}
             Ok((status, output)) => {
                 return Outcome::Failed {
@@ -78,6 +67,22 @@ pub fn run(spec: &Spec, spec_dir: &Path, feature: &str, capture: bool) -> Outcom
         }
     }
     Outcome::Passed
+}
+
+/// Runs one test command from `root`. With `capture`, returns its combined
+/// output (stdin closed, `NO_COLOR` set); otherwise the output is streamed.
+pub fn exec(cmd: &str, root: &Path, capture: bool) -> std::io::Result<(ExitStatus, String)> {
+    let mut c = shell(cmd, capture);
+    c.current_dir(root);
+    if capture {
+        c.env("NO_COLOR", "1")
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .map(|o| (o.status, String::from_utf8_lossy(&o.stdout).into_owned()))
+    } else {
+        c.status().map(|s| (s, String::new()))
+    }
 }
 
 /// The command through the platform shell. When capturing, stderr is

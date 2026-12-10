@@ -23,7 +23,8 @@
         ],
         "source": [
           "src"
-        ]
+        ],
+        "trace": "trace"
       }
     },
     "tests": {
@@ -106,6 +107,11 @@
           "items": {
             "type": "string"
           }
+        },
+        "trace": {
+          "description": "Trace records (`tai trace record`): only tai writes here.",
+          "type": "string",
+          "default": "trace"
         }
       },
       "additionalProperties": false
