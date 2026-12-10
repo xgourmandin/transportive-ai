@@ -1,5 +1,7 @@
 # Transportive AI
 
+[![CI](https://github.com/xgourmandin/transportive-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/xgourmandin/transportive-ai/actions/workflows/ci.yml)
+
 Tooling for agentic development where business rules are explicit, checked
 before any code is written, and carried unchanged to the coding agent.
 
