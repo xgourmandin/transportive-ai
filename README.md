@@ -10,11 +10,13 @@ business rules stay implicit. Here they live in a semiformal YAML spec. A
 deterministic engine, `tai`, rejects missing or conflicting rules, and it
 hands the agent a context pack: the exact rules for each context of a feature.
 
-Status: **phase 3**: spec format and engine (phase 1), a Claude Code plugin
-whose hooks make the process binding (phase 2), and tests generated from the
+Status: **phase 4**: spec format and engine (phase 1), a Claude Code plugin
+whose hooks make the process binding (phase 2), tests generated from the
 spec (phase 3): Gherkin scenarios from the rules' examples and property tests
-for invariants, with a TypeScript reference implementation. Traceability
-comes next.
+for invariants, with a TypeScript reference implementation, and
+traceability (phase 4): every verified change leaves a trace record, so when
+a rule changes `tai impact` lists the code, tests and features to look at
+again.
 
 The process the plugin enforces:
 
@@ -24,6 +26,9 @@ The process the plugin enforces:
 - The implementing agent never writes the tests that judge it: they are
   generated from the spec. Its only test code is a small adapter that the
   verifier reviews.
+- Every verified change leaves a trace: the rules, the code tagged with
+  them, the tests and their results, the verifier's verdicts. Commits carry
+  `Feature:`, `Rules:` and `Trace:` trailers.
 - Hooks enforce this mechanically; skills explain it to the agent.
 
 ## Install
@@ -48,7 +53,8 @@ The Claude Code plugin, from inside Claude Code:
 
 Then add [`plugin/templates/CLAUDE.md`](plugin/templates/CLAUDE.md) to your
 repository's `CLAUDE.md`, and add `.tai/` to `.gitignore` (tai also writes a
-`.tai/.gitignore` itself).
+`.tai/.gitignore` itself). Commit `trace/`: trace records are part of the
+history.
 
 ## Spec layout
 
@@ -96,6 +102,7 @@ contains `spec/`. Defaults shown:
 paths:
   source: [src]           # business code: edits need an active, green feature
   generated: [tests/spec] # generated from the spec: never edited by hand or agent
+  trace: trace            # trace records: written only by `tai trace record`
 ```
 
 ## Commands
@@ -110,9 +117,13 @@ paths:
 | `tai test [F-007]` | Runs `gen-tests --check`, then each `tests.commands` entry from the project dir, streaming output; exit 1 on any failure. Defaults to the active feature |
 | `tai stop` | Clears the active feature |
 | `tai status` | Shows the active feature, whether its check is still green and whether the spec changed since start |
+| `tai trace record [F-007]` | Gates the feature, runs its tests (as `tai test`), scans the `@rule` tags and writes a trace record to `trace/F-007/` (see [Traceability](#traceability)). `--verdicts FILE` (or `-` for stdin) adds the verifier's verdicts. Refuses failing or stale tests and verdicts other than `satisfied` unless `--allow-failing`. Defaults to the active feature |
+| `tai trace trailers [F-007]` | Prints the commit trailers (`Feature:`, `Rules:`, `Trace:`) of the feature's latest trace; exit 1 if there is none or it is stale |
+| `tai trace verify [--since REF]` | For CI: exit 1 on stale or unreadable traces and on `@rule` tags naming unknown rules; with `--since`, also on files changed since the merge base of `REF` and HEAD that carry `@rule` tags no new trace covers |
+| `tai impact R-X` | Lists the features citing or governed by the rule, its `@rule` tags (file:line), the generated scenarios and property tests, and the traces that include it, each `current` or `stale`. `--format json` too. Exit 0 |
 | `tai approve R-X --by NAME` | Approves a rule: sets `status: approved` and adds `NAME` to `approved_by`. Checks `NAME` against the domain's approvers. For humans |
 | `tai hook pre-tool-use` / `tai hook stop` | Claude Code hook handlers: read the hook event JSON on stdin, print the decision JSON |
-| `tai schema` | Writes the JSON Schemas |
+| `tai schema` | Writes the JSON Schemas (spec files and trace files) |
 
 All commands take `--spec <dir>` (default `spec`). Exit codes: 0 = no errors,
 1 = spec errors, 2 = usage or I/O error. `check --format json` emits
@@ -262,6 +273,181 @@ npx cucumber-js && node --test tests/spec/*.invariants.test.ts
 # or, from the repository root: tai --spec examples/refunds/spec test F-007
 ```
 
+## Traceability
+
+Every verified change leaves a trace record, so that when a rule changes you
+can list the code, tests and features to look at again.
+
+### Rule fingerprints
+
+A rule's fingerprint is the first 16 hex digits of the SHA-256 of the
+canonical JSON of its meaning: `statement` (whitespace-normalized), `kind`,
+`applies_in` (as a set), `decision`, `examples` and `precedence`. Keys are
+sorted and `120.0` equals `120`. `status`, `approved_by`, `source` and
+`domain` are left out: approving or re-sourcing a rule does not change what
+the code must do. Unlike the spec hash, a fingerprint changes only when
+*that* rule's meaning does.
+
+### `@rule` tags
+
+Code that implements a rule carries `@rule <ID>` in a comment, in any
+comment syntax (`// @rule R-REFUND-003: ...`, `# @rule R-1`). tai scans the
+source dirs (`paths.source`) for `@rule` followed by whitespace and a token;
+trailing punctuation (`R-1:` or `R-1,`) is dropped when the token is not
+itself a rule id. One id per tag: repeat the tag for several rules. It skips
+`node_modules`, `target`, `.git`, `.tai`, the generated and trace dirs, files
+over 2 MiB and non-UTF-8 files. A tag naming no rule is a warning
+(`W-UNKNOWN-TAG`) in `tai check` and an error in `tai trace verify`.
+
+### Trace records
+
+`tai trace record F-007 --verdicts verdicts.json` (run by `/tai:verify`):
+
+1. gates the feature (`tai check --feature`): no trace for a failing feature;
+2. runs its tests as `tai test` does, recording each command;
+3. scans the tags and the feature's generated tests;
+4. writes `trace/F-007/<YYYYMMDDTHHMMSSZ>-<hash>.json`, where `<hash>` is
+   the start of the SHA-256 of the file's content. File names sort by
+   recording time; the last one is the feature's *latest* trace.
+
+It refuses (exit 1, nothing written) when the tests fail or are out of
+date, when a verdict is `violated` or `not evidenced`, or when verdicts are
+given but a governing rule has none. `--allow-failing` records the trace
+anyway with `"ok": false` (for the record of a known failure: `tai trace
+verify` then warns `W-TRACE-FAILING`). A verdict for a rule that does not
+govern the feature, or two for one rule, is a usage error (exit 2).
+
+```json
+{
+  "schema": 1,
+  "feature": "F-007",
+  "intent": "Expose POST /orders/{id}/refund",
+  "contexts": ["contract.standard", "contract.prorated", "contract.prorated.used_up"],
+  "spec_hash": "79bde885...",
+  "recorded_at": "2026-12-10T11:07:06Z",
+  "parent_commit": "acf18b24...",
+  "ok": true,
+  "rules": [
+    {
+      "id": "R-REFUND-003",
+      "kind": "contextual",
+      "fingerprint": "dcefdfd601251cdf",
+      "tags": ["src/refund.ts:53"],
+      "scenarios": [
+        { "location": "tests/spec/F-007.feature:70", "name": "R-REFUND-003 example 1 in contract.prorated" }
+      ]
+    }
+  ],
+  "tests": {
+    "result": "passed",
+    "commands": [
+      { "command": "npx tsc --noEmit", "result": "passed", "exit_code": 0 }
+    ]
+  },
+  "verdicts": [
+    { "rule": "R-REFUND-003", "verdict": "satisfied", "evidence": "src/refund.ts:53 - ..." }
+  ]
+}
+```
+
+`rules` lists every rule governing the feature (as `tai resolve` computes
+it); `scenarios` are the generated Gherkin scenarios tagged `@<RULE>` and,
+for invariants, the property test. `tests.result` is `passed`, `failed`,
+`stale` or `not_configured`; each command is `passed`, `failed` or `not_run`
+(after a failure). `verdicts` is `null` without `--verdicts`. Paths are
+relative to the project directory (the parent of `spec/`). The JSON Schema
+is [`schema/trace.schema.json`](schema/trace.schema.json).
+
+### Commit trailers
+
+A trace is written *before* the commit that carries it, so it cannot name
+that commit. It records the commit it was made on (`parent_commit`, from
+`git rev-parse HEAD`), and the commit links to the trace with trailers:
+
+```
+$ tai trace trailers F-007
+Feature: F-007
+Rules: R-REFUND-001, R-REFUND-002, R-REFUND-003, R-REFUND-004, R-REFUND-005
+Trace: trace/F-007/20261210T110706Z-63a76064bf7a.json
+```
+
+Add the trace file to the commit and end its message with these lines (or
+`git commit --trailer "Feature: F-007" --trailer ...`). So a trace leads to
+its commit (`git log --diff-filter=A -- <trace>`, or the child of
+`parent_commit`), and a commit to its trace (`git log
+--format='%(trailers:key=Trace,valueonly)'`); `git log --grep 'Rules:.*R-REFUND-003'`
+lists the commits that implemented a rule. A content-hashed file name
+keeps concurrent branches from colliding.
+
+### Impact and stale features
+
+```
+$ tai --spec examples/refunds/spec impact R-REFUND-003
+R-REFUND-003: Prorated contracts refund the unused share of the period.
+fingerprint: dcefdfd601251cdf
+
+Features:
+  F-007 (cites, governed): current, latest trace trace/F-007/20261210T110706Z-63a76064bf7a.json
+
+Source tags:
+  src/refund.ts:53
+
+Generated tests:
+  tests/spec/F-007.feature:70  R-REFUND-003 example 1 in contract.prorated
+
+Traces:
+  trace/F-007/20261210T110706Z-63a76064bf7a.json (F-007, recorded 2026-12-10T11:07:06Z, latest): current (fingerprint dcefdfd601251cdf)
+```
+
+A feature is **stale** when its latest trace no longer matches the spec: a
+recorded rule's fingerprint changed, a recorded rule was removed, a rule now
+governs the feature that the trace does not have (or the reverse), or the
+feature itself is gone. Older traces are history and are never judged.
+
+- `tai check` (and `tai check --feature F`) warns `W-STALE`, naming the
+  rules. It stays a warning even for the feature gate, which must stay open
+  so the feature can be re-implemented; `--strict` fails on it.
+- `tai trace verify` makes it an error (`E-STALE`), and `tai trace trailers`
+  refuses a stale trace.
+- The fix is to re-verify (`/tai:verify F`) and record a new trace.
+
+### CI drift check
+
+`tai trace verify` fails (exit 1) on:
+
+| Code | When |
+| --- | --- |
+| `E-STALE` | A feature's latest trace is stale (see above) |
+| `E-TRACE` | A trace file cannot be read, has another schema version, or is not in a directory named after its feature |
+| `E-UNKNOWN-TAG` | An `@rule` tag names no rule of the spec |
+| `E-UNTRACED` | With `--since REF`: a file in a source dir changed between the merge base of `REF` and HEAD (or in the working tree, or untracked) carries `@rule` tags for rules that no trace added since that merge base includes |
+
+`--since` needs git and the base commit: in GitHub Actions use
+`actions/checkout` with `fetch-depth: 0`. Without git (or outside a work
+tree) the `--since` part is skipped with a note; an unknown ref is an error
+(exit 2).
+
+```yaml
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # ...
+      - run: tai trace verify
+      - run: tai trace verify --since "origin/$BASE_REF"
+        if: github.event_name == 'pull_request'
+        env: { BASE_REF: "${{ github.base_ref }}" }
+```
+
+### The example's trace
+
+[`examples/refunds/trace/F-007/`](examples/refunds/trace/F-007) holds a real
+trace of F-007, recorded with
+`tai --spec examples/refunds/spec trace record F-007 --verdicts examples/refunds/verdicts/F-007.json`
+(the tests really ran). **The verdicts file
+[`examples/refunds/verdicts/F-007.json`](examples/refunds/verdicts/F-007.json)
+was written for this demonstration**, to stand for what the `tai-verifier`
+returns; in a real project the verdicts come from `/tai:verify` and are not
+committed separately.
+
 ## Claude Code plugin
 
 The plugin lives in [`plugin/`](plugin). Skills, run in this order:
@@ -272,7 +458,7 @@ The plugin lives in [`plugin/`](plugin). Skills, run in this order:
 | `/tai:feature` | Turns a request into `spec/features/F-xxx.yaml`, runs the feature gate and lists the gaps as questions |
 | `/tai:review-spec` | Walks the human through conflicts, gaps, open questions and drafts, one decision at a time; records approvals with `tai approve` |
 | `/tai:implement F-xxx` | `tai start`, then codes from `.tai/context/F-xxx.md` only, tagging code with `@rule R-...`; on the test side writes only `tests/tai-adapter.ts`, until `tai test` passes |
-| `/tai:verify F-xxx` | Feature check, `tai test`, then the read-only `tai-verifier` subagent: per-rule verdicts with file:line evidence, and a line-by-line review of the adapter |
+| `/tai:verify F-xxx` | Feature check, `tai test`, then the read-only `tai-verifier` subagent: per-rule verdicts with file:line evidence, and a line-by-line review of the adapter. If all is green, `tai trace record` with the verdicts, and the commit trailers |
 
 ### Hooks
 
@@ -286,11 +472,12 @@ install it.
 | --- | --- |
 | Edit/Write under `.tai/` | deny: only tai writes it |
 | Edit/Write under a `generated` dir | deny |
+| Edit/Write under the trace dir (`trace/`) | deny: only `tai trace record` writes it |
 | Edit/Write under a `source` dir | deny unless a feature is active (`tai start`), its feature check is green now, and the spec is unchanged since start (else: rerun `tai start`) |
 | Edit/Write of `spec/rules/*.yaml` | the file is compared before and after the edit. deny if an `approved` rule changes or disappears, or if a rule becomes `approved` or gains `approved_by`. Drafts are free. An edit that leaves the file unparseable is allowed with a note (`tai check` reports it) |
 | Edit/Write of `spec/tai.yaml` | ask: the approval policy is the human's |
 | Bash running `tai approve` | ask: the human confirms the approval in the permission prompt |
-| Bash writing into `.tai/`, a `generated` dir or `spec/rules/` (redirection, `sed -i`, `perl -i`, `tee`, `cp`, `mv`, `rm`, ...) | deny (best effort) |
+| Bash writing into `.tai/`, a `generated` dir, the trace dir or `spec/rules/` (redirection, `sed -i`, `perl -i`, `tee`, `cp`, `mv`, `rm`, ...) | deny (best effort) |
 | Anything else | no decision: the normal permission flow applies |
 
 | Stop | Decision |
@@ -313,9 +500,12 @@ the feature's generated tests, or raise the timeout.
 - Hooks only see Claude's tool calls. Humans edit files directly.
 - Generated tests are only as strong as the examples in the spec and the
   adapter. The verifier reviews the adapter, but a human should too.
+- Traces record what tai saw: tags are comments, so untagged code is
+  invisible to `tai impact` (the verifier lists untagged spec-relevant code),
+  and verdicts are only as good as the verifier's review.
 - The backstop is CI: run `tai check` (and `tai check --feature`,
-  `tai gen-tests --check` and the tests for the features a change
-  implements) on every pull request, and protect `spec/` and the generated
+  `tai gen-tests --check`, `tai trace verify` and the tests for the features
+  a change implements) on every pull request, and protect `spec/` and the generated
   dirs with code owners so approvals are reviewed.
 
 ```yaml
@@ -331,11 +521,13 @@ jobs:
       - run: cargo install --git https://github.com/xgourmandin/transportive-ai tai
       - run: tai check
       - run: tai gen-tests F-007 --check   # for each implemented feature
+      - run: tai trace verify
 ```
 
 This repository's own CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
 runs fmt, clippy and the Rust tests; `tai check --strict` and the feature gate
-on the example; `tai gen-tests F-007 --check`; JSON Schema drift; the plugin
+on the example; `tai gen-tests F-007 --check`; `tai trace verify` (and
+`--since` the base branch on pull requests, with full history); JSON Schema drift; the plugin
 manifests and shellcheck; and a `typescript-example` job (Node 24, `npm ci`,
 `tsc`, cucumber-js, the property tests).
 
@@ -356,4 +548,7 @@ manifests and shellcheck; and a `typescript-example` job (Node 24, `npm ci`,
 | `E-UNCITED` | Governing rule missing from the feature's `rules` |
 | `E-OPEN-QUESTION` | Feature still has open questions |
 | `E-APPROVAL` | Approved rule lacks the required approvers |
+| `W-STALE` | A feature's latest trace no longer matches its rules (`tai check`; an unreadable trace is reported here too) |
+| `W-UNKNOWN-TAG` | An `@rule` tag names no rule (`tai check`) |
+| `E-STALE`, `E-TRACE`, `E-UNKNOWN-TAG`, `E-UNTRACED`, `W-TRACE-FAILING` | `tai trace verify` (see [CI drift check](#ci-drift-check)) |
 | `W-REDUNDANT`, `W-UNUSED` | Warnings |

@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use tai::{approve, check, diag, hook, load, model, pack, session, testgen, testrun};
+use tai::{approve, check, diag, hook, load, model, pack, session, testgen, testrun, trace};
 
 /// Transportive AI context engine.
 ///
@@ -76,11 +76,49 @@ enum Cmd {
         #[arg(value_enum)]
         event: HookEvent,
     },
-    /// Write the JSON Schemas for the spec files (for editor autocomplete).
+    /// Trace records: what a change implemented, tested and verified, per feature.
+    Trace {
+        #[command(subcommand)]
+        cmd: TraceCmd,
+    },
+    /// List everything that depends on a rule: features, `@rule` tags,
+    /// generated tests and traces, and whether each trace is still current.
+    Impact {
+        rule: String,
+        #[arg(long, value_enum, default_value_t = Format::Text)]
+        format: Format,
+    },
+    /// Write the JSON Schemas for the spec files and trace files (for editor autocomplete).
     Schema {
         /// Output directory.
         #[arg(long, default_value = "schema")]
         out: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum TraceCmd {
+    /// Gate the feature, run its tests, scan the `@rule` tags and write
+    /// `<paths.trace>/<FEATURE>/<stamp>-<hash>.json`. Defaults to the active
+    /// feature. Refuses failing tests or verdicts unless --allow-failing.
+    Record {
+        feature: Option<String>,
+        /// The tai-verifier's verdicts: a JSON array of {rule, verdict, evidence}
+        /// (verdict: satisfied, violated or "not evidenced"). `-` reads stdin.
+        #[arg(long)]
+        verdicts: Option<PathBuf>,
+        /// Record the trace even if tests or verdicts fail (the trace then has `ok: false`).
+        #[arg(long)]
+        allow_failing: bool,
+    },
+    /// Print the commit trailers (Feature, Rules, Trace) of the feature's latest trace.
+    Trailers { feature: Option<String> },
+    /// For CI: fail on stale or unreadable traces, `@rule` tags naming unknown
+    /// rules and, with --since, changed tagged files that no new trace covers.
+    Verify {
+        /// Git ref to compare with (from its merge base with HEAD), e.g. origin/main.
+        #[arg(long)]
+        since: Option<String>,
     },
 }
 
@@ -127,6 +165,16 @@ fn main() -> ExitCode {
         Cmd::Status => run_status(&cli.spec),
         Cmd::Approve { rule, by } => run_approve(&cli.spec, &rule, &by),
         Cmd::Hook { event } => run_hook(&cli.spec, event),
+        Cmd::Trace { cmd } => match cmd {
+            TraceCmd::Record {
+                feature,
+                verdicts,
+                allow_failing,
+            } => run_trace_record(&cli.spec, feature, verdicts, allow_failing),
+            TraceCmd::Trailers { feature } => run_trace_trailers(&cli.spec, feature),
+            TraceCmd::Verify { since } => run_trace_verify(&cli.spec, since.as_deref()),
+        },
+        Cmd::Impact { rule, format } => run_impact(&cli.spec, &rule, format),
         Cmd::Schema { out } => run_schema(&out),
     }
 }
@@ -312,6 +360,169 @@ fn run_test(spec_dir: &Path, feature: Option<String>) -> ExitCode {
     }
 }
 
+/// The given feature, else the active one.
+fn feature_or_active(spec_dir: &Path, feature: Option<String>, cmd: &str) -> Option<String> {
+    let f = feature
+        .or_else(|| session::read_active(&session::project_root(spec_dir)).map(|a| a.feature));
+    if f.is_none() {
+        eprintln!("no feature given and no active feature: run `tai {cmd} <FEATURE>`");
+    }
+    f
+}
+
+fn run_trace_record(
+    spec_dir: &Path,
+    feature: Option<String>,
+    verdicts: Option<PathBuf>,
+    allow_failing: bool,
+) -> ExitCode {
+    let Some(feature) = feature_or_active(spec_dir, feature, "trace record") else {
+        return ExitCode::from(2);
+    };
+    let Some(spec) = gated(spec_dir, &feature, "record a trace for") else {
+        return ExitCode::from(1);
+    };
+    let root = session::project_root(spec_dir);
+    let verdicts = match verdicts {
+        None => None,
+        Some(path) => {
+            let text = if path.as_os_str() == "-" {
+                let mut t = String::new();
+                std::io::Read::read_to_string(&mut std::io::stdin(), &mut t).map(|_| t)
+            } else {
+                std::fs::read_to_string(&path)
+            };
+            let parsed = text
+                .map_err(|e| format!("cannot read {}: {e}", path.display()))
+                .and_then(|t| trace::parse_verdicts(&t, &spec, &feature));
+            match parsed {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    return ExitCode::from(2);
+                }
+            }
+        }
+    };
+    let tests = trace::run_tests(&spec, spec_dir, &feature);
+    let scan = trace::scan_tags(&spec, &root);
+    print_diags(&trace::unknown_tag_diags(&scan, diag::Severity::Warning));
+    let t = trace::build(&spec, &root, &feature, tests, verdicts, &scan);
+    let failures = trace::failures(&t);
+    if !failures.is_empty() {
+        for f in &failures {
+            eprintln!("failing: {f}");
+        }
+        if !allow_failing {
+            eprintln!("
+refusing to record a trace for {feature}: fix the failures above (or pass --allow-failing to record them)");
+            return ExitCode::from(1);
+        }
+    }
+    for r in t.rules.iter().filter(|r| r.tags.is_empty()) {
+        eprintln!("warning: no `@rule {}` tag in the source dirs", r.id);
+    }
+    match trace::write(&spec, &root, &t) {
+        Ok(path) => {
+            println!(
+                "recorded {path} ({} rule(s), tests: {}, verdicts: {}{})",
+                t.rules.len(),
+                serde_json::to_value(t.tests.result)
+                    .unwrap()
+                    .as_str()
+                    .unwrap_or_default(),
+                t.verdicts
+                    .as_ref()
+                    .map_or("none".to_string(), |v| v.len().to_string()),
+                if t.ok { "" } else { ", WITH FAILURES" }
+            );
+            println!(
+                "
+Commit it with these trailers (`tai trace trailers {feature}`):
+"
+            );
+            print!("{}", trace::trailers(&trace::Stored { path, trace: t }));
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write the trace: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run_trace_trailers(spec_dir: &Path, feature: Option<String>) -> ExitCode {
+    let Some(feature) = feature_or_active(spec_dir, feature, "trace trailers") else {
+        return ExitCode::from(2);
+    };
+    let (spec, _) = load::load(spec_dir);
+    let root = session::project_root(spec_dir);
+    let (traces, _) = trace::load_traces(&spec, &root);
+    let latest = trace::latest(&traces);
+    let Some(s) = latest.get(&feature) else {
+        eprintln!("no trace for {feature}: run `tai trace record {feature}`");
+        return ExitCode::from(1);
+    };
+    let reasons = trace::staleness(&spec, &s.trace);
+    if !reasons.is_empty() {
+        eprintln!(
+            "the latest trace of {feature} ({}) is stale: {}
+re-verify and run `tai trace record {feature}`",
+            s.path,
+            reasons.join("; ")
+        );
+        return ExitCode::from(1);
+    }
+    print!("{}", trace::trailers(s));
+    ExitCode::SUCCESS
+}
+
+fn run_trace_verify(spec_dir: &Path, since: Option<&str>) -> ExitCode {
+    let (spec, mut diags) = load::load(spec_dir);
+    let root = session::project_root(spec_dir);
+    let (d, notes) = match trace::verify(&spec, &root, since) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    diags.extend(d);
+    diags.sort_by(|a, b| (a.severity, &a.file).cmp(&(b.severity, &b.file)));
+    print_diags(&diags);
+    for n in &notes {
+        eprintln!("note: {n}");
+    }
+    let (traces, _) = trace::load_traces(&spec, &root);
+    let errors = session::errors(&diags).len();
+    if errors > 0 {
+        eprintln!(
+            "
+traces: FAILED ({errors} error(s), {} warning(s))",
+            diags.len() - errors
+        );
+        return ExitCode::from(1);
+    }
+    println!(
+        "traces: OK ({} trace(s) of {} feature(s), {} warning(s))",
+        traces.len(),
+        trace::latest(&traces).len(),
+        diags.len()
+    );
+    ExitCode::SUCCESS
+}
+
+fn run_impact(spec_dir: &Path, rule: &str, format: Format) -> ExitCode {
+    let (spec, diags) = load::load(spec_dir);
+    print_diags(session::errors(&diags));
+    let i = trace::impact(&spec, &session::project_root(spec_dir), rule);
+    match format {
+        Format::Json => println!("{}", serde_json::to_string_pretty(&i).unwrap()),
+        Format::Text => print!("{}", trace::impact_text(&i)),
+    }
+    ExitCode::SUCCESS
+}
+
 fn run_stop(spec_dir: &Path) -> ExitCode {
     match session::clear_active(&session::project_root(spec_dir)) {
         Ok(Some(a)) => println!("stopped {}", a.feature),
@@ -442,14 +653,23 @@ fn run_hook(spec: &Path, event: HookEvent) -> ExitCode {
 
 fn run_check(root: &Path, feature: Option<String>, format: Format, strict: bool) -> ExitCode {
     let (spec, mut diags) = load::load(root);
+    let project = session::project_root(root);
     let mut cells = vec![];
     match &feature {
         Some(f) => {
             let (d, c) = check::check_feature(&spec, f);
             diags.extend(d);
             cells = c;
+            diags.extend(trace::stale_diags(&spec, &project, Some(f), false));
         }
-        None => diags.extend(check::check_spec(&spec)),
+        None => {
+            diags.extend(check::check_spec(&spec));
+            diags.extend(trace::stale_diags(&spec, &project, None, false));
+            diags.extend(trace::unknown_tag_diags(
+                &trace::scan_tags(&spec, &project),
+                diag::Severity::Warning,
+            ));
+        }
     }
     diags.sort_by(|a, b| (a.severity, &a.file).cmp(&(b.severity, &b.file)));
     let failed = diag::has_errors(&diags) || (strict && !diags.is_empty());
@@ -528,6 +748,7 @@ fn run_resolve(root: &Path, feature: &str, format: PackFormat, out: Option<PathB
 fn run_schema(out: &Path) -> ExitCode {
     let schemas = [
         ("tai.schema.json", schemars::schema_for!(model::Config)),
+        ("trace.schema.json", schemars::schema_for!(trace::Trace)),
         (
             "contexts.schema.json",
             schemars::schema_for!(model::ContextsFile),

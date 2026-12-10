@@ -14,3 +14,4 @@ pub mod pack;
 pub mod session;
 pub mod testgen;
 pub mod testrun;
+pub mod trace;

@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "feature": "F-007",
+  "intent": "Expose POST /orders/{id}/refund",
+  "contexts": [
+    "contract.standard",
+    "contract.prorated",
+    "contract.prorated.used_up"
+  ],
+  "spec_hash": "79bde8859ddbd7c68f32dbda40de1a9b0dc62d57e45779c3cc102e8f6a134270",
+  "recorded_at": "2026-12-10T11:07:06Z",
+  "parent_commit": "acf18b240b9493e2e105781cf205967fd7d27b7f",
+  "ok": true,
+  "rules": [
+    {
+      "id": "R-REFUND-001",
+      "kind": "invariant",
+      "fingerprint": "6af071be2ef9f880",
+      "tags": [
+        "src/refund.ts:33"
+      ],
+      "scenarios": [
+        {
+          "location": "tests/spec/F-007.feature:14",
+          "name": "R-REFUND-001 example 1 in contract.standard"
+        },
+        {
+          "location": "tests/spec/F-007.feature:27",
+          "name": "R-REFUND-001 example 1 in contract.prorated"
+        },
+        {
+          "location": "tests/spec/F-007.feature:40",
+          "name": "R-REFUND-001 example 1 in contract.prorated.used_up"
+        },
+        {
+          "location": "tests/spec/F-007.invariants.test.ts:16",
+          "name": "property test (fast-check), in every context of the feature"
+        }
+      ]
+    },
+    {
+      "id": "R-REFUND-002",
+      "kind": "contextual",
+      "fingerprint": "045048a25c3bdd16",
+      "tags": [
+        "src/refund.ts:50"
+      ],
+      "scenarios": [
+        {
+          "location": "tests/spec/F-007.feature:56",
+          "name": "R-REFUND-002 example 1 in contract.standard"
+        }
+      ]
+    },
+    {
+      "id": "R-REFUND-003",
+      "kind": "contextual",
+      "fingerprint": "dcefdfd601251cdf",
+      "tags": [
+        "src/refund.ts:53"
+      ],
+      "scenarios": [
+        {
+          "location": "tests/spec/F-007.feature:70",
+          "name": "R-REFUND-003 example 1 in contract.prorated"
+        }
+      ]
+    },
+    {
+      "id": "R-REFUND-004",
+      "kind": "contextual",
+      "fingerprint": "b25e1d131279483b",
+      "tags": [
+        "src/refund.ts:59"
+      ],
+      "scenarios": [
+        {
+          "location": "tests/spec/F-007.feature:86",
+          "name": "R-REFUND-004 examples 1, 2 in contract.prorated.used_up"
+        }
+      ]
+    },
+    {
+      "id": "R-REFUND-005",
+      "kind": "invariant",
+      "fingerprint": "67e2a8b7041f20cf",
+      "tags": [
+        "src/refund.ts:38"
+      ],
+      "scenarios": [
+        {
+          "location": "tests/spec/F-007.feature:104",
+          "name": "R-REFUND-005 example 1 in contract.standard"
+        },
+        {
+          "location": "tests/spec/F-007.feature:118",
+          "name": "R-REFUND-005 example 1 in contract.prorated"
+        },
+        {
+          "location": "tests/spec/F-007.feature:132",
+          "name": "R-REFUND-005 example 1 in contract.prorated.used_up"
+        },
+        {
+          "location": "tests/spec/F-007.invariants.test.ts:22",
+          "name": "property test (fast-check), in every context of the feature"
+        }
+      ]
+    }
+  ],
+  "tests": {
+    "result": "passed",
+    "commands": [
+      {
+        "command": "npx tsc --noEmit",
+        "result": "passed",
+        "exit_code": 0
+      },
+      {
+        "command": "npx cucumber-js",
+        "result": "passed",
+        "exit_code": 0
+      },
+      {
+        "command": "node --test tests/spec/*.invariants.test.ts",
+        "result": "passed",
+        "exit_code": 0
+      }
+    ]
+  },
+  "verdicts": [
+    {
+      "rule": "R-REFUND-001",
+      "verdict": "satisfied",
+      "evidence": "src/refund.ts:33 - request() returns { rejected: \"already_refunded\" } once a refund was executed for the order"
+    },
+    {
+      "rule": "R-REFUND-002",
+      "verdict": "satisfied",
+      "evidence": "src/refund.ts:50 - standard contracts refund req.paid"
+    },
+    {
+      "rule": "R-REFUND-003",
+      "verdict": "satisfied",
+      "evidence": "src/refund.ts:53 - prorated contracts refund paid * (period - used) / period"
+    },
+    {
+      "rule": "R-REFUND-004",
+      "verdict": "satisfied",
+      "evidence": "src/refund.ts:59 - used >= period returns 0"
+    },
+    {
+      "rule": "R-REFUND-005",
+      "verdict": "satisfied",
+      "evidence": "src/refund.ts:38 - an amount outside 0..paid throws before the refund is recorded"
+    }
+  ]
+}

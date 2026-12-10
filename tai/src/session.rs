@@ -144,7 +144,8 @@ pub fn start(spec_dir: &Path, feature: &str) -> io::Result<Started> {
     })
 }
 
-fn now_rfc3339() -> String {
+/// The current UTC time, RFC 3339, to the second.
+pub fn now_rfc3339() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())

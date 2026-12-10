@@ -212,6 +212,38 @@ fn generated_dirs_are_read_only() {
 }
 
 #[test]
+fn trace_dir_is_written_only_by_tai() {
+    let p = Project::new();
+    let (d, r) = p.write_tool("trace/F-007/x.json", "{}");
+    assert_eq!(d, "deny");
+    assert!(r.contains("tai trace record"), "{r}");
+    assert_eq!(p.edit_tool("trace/F-007/x.json", "a", "b").0, "deny");
+    for cmd in [
+        "rm -rf trace",
+        "echo '{}' > trace/F-007/x.json",
+        "sed -i 's/false/true/' trace/F-007/x.json",
+        "mv /tmp/x.json trace/F-007/",
+    ] {
+        assert_eq!(p.bash(cmd).0, "deny", "{cmd}");
+    }
+    for cmd in [
+        "tai trace record F-007 --verdicts /tmp/v.json",
+        "tai trace trailers F-007",
+        "cat trace/F-007/x.json",
+        "git add trace",
+    ] {
+        assert_eq!(p.bash(cmd).0, "none", "{cmd}");
+    }
+    // `paths.trace` moves it.
+    p.write(
+        "spec/tai.yaml",
+        "approvers:\n  default: { required: 1, people: [xavier] }\npaths:\n  trace: docs/trace\n",
+    );
+    assert_eq!(p.write_tool("docs/trace/F-007/x.json", "{}").0, "deny");
+    assert_eq!(p.write_tool("trace/x.json", "{}").0, "none");
+}
+
+#[test]
 fn spec_config_edit_asks_the_human() {
     let p = Project::new();
     assert_eq!(

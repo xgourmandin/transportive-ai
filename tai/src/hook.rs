@@ -113,6 +113,9 @@ impl Guard {
         {
             return Area::Generated;
         }
+        if rel.starts_with(normalize(Path::new(&self.config.paths.trace))) {
+            return Area::Trace;
+        }
         if rel == self.spec_rel.join("tai.yaml") {
             return Area::SpecConfig;
         }
@@ -141,6 +144,7 @@ impl Guard {
 enum Area {
     Tai,
     Generated,
+    Trace,
     SpecConfig,
     Rules,
     Source,
@@ -197,6 +201,9 @@ fn file_edit(g: &Guard, input: &HookInput, abs: &Path, rel: &Path) -> Decision {
         )),
         Area::Generated => Decision::Deny(format!(
             "`{shown}` is generated from the spec and must not be edited. Change the spec (draft rules, open questions) instead."
+        )),
+        Area::Trace => Decision::Deny(format!(
+            "`{shown}` is a trace record, written only by `tai trace record <FEATURE>` (see /tai:verify). Never edit or delete traces."
         )),
         Area::SpecConfig => Decision::Ask(format!(
             "`{shown}` holds the approval policy (who approves rules). Only a human may change it: confirm only if you asked for this change."
@@ -361,8 +368,8 @@ fn shell(g: &Guard, cmd: &str, cwd: &Path) -> Decision {
         if let Some(why) = shell_write(g, &toks, cwd) {
             return Decision::Deny(format!(
                 "Blocked: this command {why}. .tai/ is written only by tai, generated tests only by \
-                 the generator, and spec rule files only through Edit/Write (so approvals can be \
-                 checked) or `tai approve`."
+                 the generator, traces only by `tai trace record`, and spec rule files only through \
+                 Edit/Write (so approvals can be checked) or `tai approve`."
             ));
         }
         if ask.is_none() {
@@ -403,7 +410,9 @@ fn shell_write(g: &Guard, toks: &[&str], cwd: &Path) -> Option<String> {
         }
         let rel = g.rel(Path::new(t), cwd)?;
         match g.area(&rel) {
-            Area::Tai | Area::Generated | Area::Rules => Some(rel.display().to_string()),
+            Area::Tai | Area::Generated | Area::Trace | Area::Rules => {
+                Some(rel.display().to_string())
+            }
             _ => None,
         }
     };

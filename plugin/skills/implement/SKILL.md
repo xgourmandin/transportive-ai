@@ -17,6 +17,7 @@ Feature: $ARGUMENTS
    The verifier reviews the adapter line by line; an adapter that asserts nothing, hardcodes outputs or bypasses the real code is a failed verification.
 5. Run `tai test $ARGUMENTS` until it passes. A failing generated test means the code does not do what the spec says. If you believe the test itself is wrong, the spec is wrong: do not work around it; add an `open_questions` entry and tell the human.
 6. If a case is not covered by the pack (a missing context, value, edge case or error path), do not invent a rule. Stop coding that path, add the question to the feature's `open_questions` in `spec/features/`, and tell the human. The feature check then fails, so the work pauses until the human answers via `/tai:review-spec`.
-7. Never edit approved rules, `approved_by`, `spec/tai.yaml`, `.tai/` or generated tests (`tests/spec` by default; regenerate them with `tai gen-tests $ARGUMENTS`, never by hand). The hooks deny these; do not work around them with shell commands.
+7. Never edit approved rules, `approved_by`, `spec/tai.yaml`, `.tai/`, `trace/` or generated tests (`tests/spec` by default; regenerate them with `tai gen-tests $ARGUMENTS`, never by hand). The hooks deny these; do not work around them with shell commands.
 8. If a hook says the spec changed since start, run `tai start $ARGUMENTS` again and re-read the pack before continuing.
-9. When done, run `/tai:verify $ARGUMENTS`, then `tai stop`.
+9. When done, run `/tai:verify $ARGUMENTS`: it records the trace (`tai trace record`). Then `tai stop`.
+10. Every commit for this feature includes its trace file and carries the trailers printed by `tai trace trailers $ARGUMENTS` (`Feature:`, `Rules:`, `Trace:`), as the last paragraph of the message or with `git commit --trailer`. Commit only when the user asks.

@@ -46,3 +46,13 @@ Output exactly:
 **Untagged spec-relevant code:** `path:line` - what it decides (or "none").
 
 **Behaviour not covered by the pack:** `path:line` - what it does (or "none").
+
+Then the rule verdicts again as JSON, one entry per rule of the pack, for `tai trace record --verdicts`:
+
+```json
+[
+  { "rule": "R-...", "verdict": "satisfied", "evidence": "path:line - one-line reason" }
+]
+```
+
+(`verdict` is `satisfied`, `violated` or `not evidenced`, exactly as in the table.)

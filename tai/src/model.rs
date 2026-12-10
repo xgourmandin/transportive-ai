@@ -62,6 +62,9 @@ pub struct Paths {
     /// Generated from the spec: only tai writes here.
     #[serde(default = "default_generated")]
     pub generated: Vec<String>,
+    /// Trace records (`tai trace record`): only tai writes here.
+    #[serde(default = "default_trace")]
+    pub trace: String,
 }
 
 fn default_source() -> Vec<String> {
@@ -72,11 +75,16 @@ fn default_generated() -> Vec<String> {
     vec!["tests/spec".into()]
 }
 
+fn default_trace() -> String {
+    "trace".into()
+}
+
 impl Default for Paths {
     fn default() -> Self {
         Paths {
             source: default_source(),
             generated: default_generated(),
+            trace: default_trace(),
         }
     }
 }
