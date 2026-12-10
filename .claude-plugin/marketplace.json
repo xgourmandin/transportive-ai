@@ -1,0 +1,14 @@
+{
+  "name": "transportive-ai",
+  "description": "Transportive AI: business rules approved by humans, checked by tai, binding on coding agents",
+  "owner": {
+    "name": "xgourmandin"
+  },
+  "plugins": [
+    {
+      "name": "tai",
+      "source": "./plugin",
+      "description": "Spec-first workflow: extract and approve business rules, then code only a feature whose `tai check --feature` is green, from its context pack. Enforced by hooks."
+    }
+  ]
+}

@@ -15,6 +15,38 @@ pub type Facts = BTreeMap<String, Value>;
 pub struct Config {
     #[serde(default)]
     pub approvers: Approvers,
+    /// Project directories the Claude Code hooks guard, relative to the
+    /// directory that contains the spec directory.
+    #[serde(default)]
+    pub paths: Paths,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Paths {
+    /// Business code: edits need an active feature whose check is green.
+    #[serde(default = "default_source")]
+    pub source: Vec<String>,
+    /// Generated from the spec: only tai writes here.
+    #[serde(default = "default_generated")]
+    pub generated: Vec<String>,
+}
+
+fn default_source() -> Vec<String> {
+    vec!["src".into()]
+}
+
+fn default_generated() -> Vec<String> {
+    vec!["tests/spec".into()]
+}
+
+impl Default for Paths {
+    fn default() -> Self {
+        Paths {
+            source: default_source(),
+            generated: default_generated(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]

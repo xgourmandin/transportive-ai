@@ -1,0 +1,12 @@
+{
+  "name": "tai",
+  "displayName": "Transportive AI",
+  "version": "0.2.0",
+  "description": "Spec-first workflow for business rules: humans approve rules, tai checks them, and code is written only for a feature whose check is green, from its context pack. Requires the `tai` CLI.",
+  "author": {
+    "name": "xgourmandin"
+  },
+  "repository": "https://github.com/xgourmandin/transportive-ai",
+  "license": "MIT",
+  "keywords": ["business-rules", "specification", "spec-driven", "hooks"]
+}

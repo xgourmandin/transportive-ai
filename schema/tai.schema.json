@@ -13,6 +13,18 @@
         },
         "domains": {}
       }
+    },
+    "paths": {
+      "description": "Project directories the Claude Code hooks guard, relative to the\ndirectory that contains the spec directory.",
+      "$ref": "#/$defs/Paths",
+      "default": {
+        "generated": [
+          "tests/spec"
+        ],
+        "source": [
+          "src"
+        ]
+      }
     }
   },
   "additionalProperties": false,
@@ -56,6 +68,32 @@
             "$ref": "#/$defs/ApprovalPolicy"
           },
           "default": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "Paths": {
+      "type": "object",
+      "properties": {
+        "generated": {
+          "description": "Generated from the spec: only tai writes here.",
+          "type": "array",
+          "default": [
+            "tests/spec"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "description": "Business code: edits need an active feature whose check is green.",
+          "type": "array",
+          "default": [
+            "src"
+          ],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false

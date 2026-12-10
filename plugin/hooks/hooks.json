@@ -1,0 +1,30 @@
+{
+  "description": "tai: business code only for an active feature whose check is green; approved rules frozen; approvals confirmed by a human",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/tai-hook.sh", "pre-tool-use"],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/tai-hook.sh", "stop"],
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
