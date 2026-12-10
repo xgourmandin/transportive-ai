@@ -30,6 +30,12 @@ impl Project {
         let root = dir.path().canonicalize().unwrap();
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/refunds/spec");
         copy_dir(&example, &root.join("spec"));
+        // Without the example's `tests:` (npm commands); tests opt in.
+        fs::write(
+            root.join("spec/tai.yaml"),
+            "approvers:\n  default: { required: 1, people: [xavier] }\n",
+        )
+        .unwrap();
         fs::create_dir_all(root.join("src")).unwrap();
         Project { _dir: dir, root }
     }
@@ -621,6 +627,60 @@ fn stop_hook_blocks_when_spec_changed_since_start() {
     p.write(RULES, &text);
     let r = p.stop_hook(false).expect("blocks");
     assert!(r.contains("tai start F-007"), "{r}");
+}
+
+/// Configures `tests:` with these commands (runner: none, so only the
+/// .feature is generated).
+fn with_test_commands(p: &Project, commands: &[&str]) {
+    let mut cfg = String::from(
+        "approvers:\n  default: { required: 1, people: [xavier] }\ntests:\n  runner: none\n  commands:\n",
+    );
+    for c in commands {
+        cfg.push_str(&format!("    - {}\n", serde_json::to_string(c).unwrap()));
+    }
+    p.write("spec/tai.yaml", &cfg);
+}
+
+#[test]
+fn stop_hook_runs_the_generated_tests() {
+    let p = Project::new();
+    with_test_commands(&p, &["test -f tests/spec/F-007.feature", "echo all good"]);
+    assert!(p.start("F-007").status.success());
+    assert!(p.path("tests/spec/F-007.feature").is_file());
+    assert_eq!(p.stop_hook(false), None);
+
+    // A failing command blocks once, with the tail of its output.
+    let failing = "for i in $(seq 1 200); do echo noise $i; done; echo 'AssertionError: refund should be 80.0, got 40' >&2; exit 3";
+    with_test_commands(&p, &["echo first command passes", failing]);
+    assert!(p.start("F-007").status.success());
+    let r = p.stop_hook(false).expect("blocks");
+    assert!(r.contains("fail for F-007"), "{r}");
+    assert!(r.contains("exit status: 3"), "{r}");
+    assert!(r.contains("got 40"), "stderr is in the tail: {r}");
+    assert!(r.contains("noise 200") && !r.contains("noise 100\n"), "{r}");
+    assert!(r.contains("earlier line(s) cut"), "{r}");
+    assert!(!r.contains("first command passes"), "{r}");
+    assert!(r.len() < 8000, "truncated: {}", r.len());
+    assert_eq!(p.stop_hook(true), None);
+
+    // Stale generated tests block before any command runs.
+    with_test_commands(&p, &["echo ok"]);
+    assert!(p.start("F-007").status.success());
+    p.write("tests/spec/F-007.feature", "Feature: hand-edited\n");
+    let r = p.stop_hook(false).expect("blocks");
+    assert!(
+        r.contains("out of date") && r.contains("tai gen-tests F-007"),
+        "{r}"
+    );
+}
+
+#[test]
+fn generated_tests_and_adapter_paths() {
+    let p = Project::new();
+    // The generated tests are locked; the adapter is the project's to write.
+    assert_eq!(p.write_tool("tests/spec/steps.ts", "x").0, "deny");
+    assert_eq!(p.write_tool("tests/tai-adapter.ts", "x").0, "none");
+    assert_eq!(p.bash("tai gen-tests F-007").0, "none");
 }
 
 #[test]

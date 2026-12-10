@@ -19,6 +19,38 @@ pub struct Config {
     /// directory that contains the spec directory.
     #[serde(default)]
     pub paths: Paths,
+    /// Generated tests and the commands that run them (`tai gen-tests`,
+    /// `tai test`, the Stop hook). Absent: `tai start` generates nothing
+    /// and the Stop hook runs no tests.
+    #[serde(default)]
+    pub tests: Option<Tests>,
+}
+
+/// `tests:` in `spec/tai.yaml`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Tests {
+    /// Which runner files `tai gen-tests` writes besides the Gherkin
+    /// `.feature` files (default: cucumber-js).
+    #[serde(default)]
+    pub runner: Runner,
+    /// Shell commands run, in order, from the project directory by
+    /// `tai test` and the Stop hook. Any non-zero exit fails the run.
+    #[serde(default)]
+    pub commands: Vec<String>,
+}
+
+/// Test runner targeted by the generated step definitions and property tests.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, clap::ValueEnum,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Runner {
+    /// TypeScript: cucumber-js step definitions and fast-check property tests (node:test).
+    #[default]
+    CucumberJs,
+    /// Only the language-agnostic `.feature` files.
+    None,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

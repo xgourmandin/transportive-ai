@@ -25,6 +25,18 @@
           "src"
         ]
       }
+    },
+    "tests": {
+      "description": "Generated tests and the commands that run them (`tai gen-tests`,\n`tai test`, the Stop hook). Absent: `tai start` generates nothing\nand the Stop hook runs no tests.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tests"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "additionalProperties": false,
@@ -94,6 +106,41 @@
           "items": {
             "type": "string"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Runner": {
+      "description": "Test runner targeted by the generated step definitions and property tests.",
+      "oneOf": [
+        {
+          "description": "TypeScript: cucumber-js step definitions and fast-check property tests (node:test).",
+          "type": "string",
+          "const": "cucumber-js"
+        },
+        {
+          "description": "Only the language-agnostic `.feature` files.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "Tests": {
+      "description": "`tests:` in `spec/tai.yaml`.",
+      "type": "object",
+      "properties": {
+        "commands": {
+          "description": "Shell commands run, in order, from the project directory by\n`tai test` and the Stop hook. Any non-zero exit fails the run.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "runner": {
+          "description": "Which runner files `tai gen-tests` writes besides the Gherkin\n`.feature` files (default: cucumber-js).",
+          "$ref": "#/$defs/Runner",
+          "default": "cucumber-js"
         }
       },
       "additionalProperties": false

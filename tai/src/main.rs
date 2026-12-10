@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use tai::{approve, check, diag, hook, load, model, pack, session};
+use tai::{approve, check, diag, hook, load, model, pack, session, testgen, testrun};
 
 /// Transportive AI context engine.
 ///
@@ -38,8 +38,27 @@ enum Cmd {
         #[arg(long, short)]
         out: Option<PathBuf>,
     },
+    /// Generate the feature's tests from the spec: Gherkin scenarios from the
+    /// rules' examples, plus runner files (step definitions, property tests for
+    /// invariants). Fails if the feature check fails.
+    GenTests {
+        feature: String,
+        /// Runner to generate for (default: `tests.runner` in spec/tai.yaml, else cucumber-js).
+        #[arg(long, value_enum)]
+        runner: Option<model::Runner>,
+        /// Write nothing; exit 1 if the files on disk differ from what would be generated.
+        #[arg(long)]
+        check: bool,
+        /// Also write a starting tests/tai-adapter.ts if it does not exist (cucumber-js runner).
+        #[arg(long)]
+        init_adapter: bool,
+    },
+    /// Check the generated tests are current, then run `tests.commands` from
+    /// spec/tai.yaml in the project directory. Defaults to the active feature.
+    Test { feature: Option<String> },
     /// Gate a feature and make it the active one: writes .tai/context/<FEATURE>.md
-    /// and .tai/active.json. Business code may only be edited while a feature is active.
+    /// and .tai/active.json, and regenerates its tests if `tests:` is configured.
+    /// Business code may only be edited while a feature is active.
     Start { feature: String },
     /// Clear the active feature.
     Stop,
@@ -96,6 +115,13 @@ fn main() -> ExitCode {
             format,
             out,
         } => run_resolve(&cli.spec, &feature, format, out),
+        Cmd::GenTests {
+            feature,
+            runner,
+            check,
+            init_adapter,
+        } => run_gen_tests(&cli.spec, &feature, runner, check, init_adapter),
+        Cmd::Test { feature } => run_test(&cli.spec, feature),
         Cmd::Start { feature } => run_start(&cli.spec, &feature),
         Cmd::Stop => run_stop(&cli.spec),
         Cmd::Status => run_status(&cli.spec),
@@ -116,6 +142,7 @@ fn run_start(spec_dir: &Path, feature: &str) -> ExitCode {
         Ok(session::Started::Ok {
             active,
             pack_path,
+            generated,
             spec,
             diags,
             cells,
@@ -130,6 +157,16 @@ fn run_start(spec_dir: &Path, feature: &str) -> ExitCode {
                 active.feature,
                 pack_path.display()
             );
+            for p in &generated {
+                println!("generated {}", p.display());
+            }
+            if spec.config.tests.is_some() {
+                println!(
+                    "Generated tests are locked: implement until `tai test {}` passes, writing only {} on the test side.",
+                    active.feature,
+                    testgen::ADAPTER_PATH
+                );
+            }
             println!("Implement only the rules in the context pack; tag code with `@rule <ID>`.");
             ExitCode::SUCCESS
         }
@@ -144,8 +181,133 @@ fn run_start(spec_dir: &Path, feature: &str) -> ExitCode {
             ExitCode::from(1)
         }
         Err(e) => {
-            eprintln!("cannot write .tai/: {e}");
+            eprintln!("cannot start {feature}: {e}");
             ExitCode::from(2)
+        }
+    }
+}
+
+/// The feature gate for commands that refuse a failing feature.
+fn gated(spec_dir: &Path, feature: &str, what: &str) -> Option<load::Spec> {
+    let (spec, diags, _) = session::gate(spec_dir, feature);
+    if diag::has_errors(&diags) {
+        print_diags(session::errors(&diags));
+        eprintln!(
+            "\nrefusing to {what} {feature}: run `tai check --feature {feature}` and fix the errors"
+        );
+        return None;
+    }
+    Some(spec)
+}
+
+fn run_gen_tests(
+    spec_dir: &Path,
+    feature: &str,
+    runner: Option<model::Runner>,
+    check_only: bool,
+    init_adapter: bool,
+) -> ExitCode {
+    let Some(spec) = gated(spec_dir, feature, "generate tests for") else {
+        return ExitCode::from(1);
+    };
+    let runner = runner.unwrap_or_else(|| testgen::configured_runner(&spec));
+    let files = match testgen::generate(&spec, feature, runner) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    let root = session::project_root(spec_dir);
+    if check_only {
+        let stale = testgen::drift(&root, &files);
+        if stale.is_empty() {
+            println!("generated tests for {feature} are up to date");
+            return ExitCode::SUCCESS;
+        }
+        for s in &stale {
+            eprintln!("{s}");
+        }
+        eprintln!("\ngenerated tests for {feature} are out of date: run `tai gen-tests {feature}` and commit the result");
+        return ExitCode::from(1);
+    }
+    match testgen::write(&root, &files) {
+        Ok(written) => {
+            for f in &files {
+                let state = if written.contains(&f.path) {
+                    "wrote"
+                } else {
+                    "unchanged"
+                };
+                println!("{state} {}", f.path.display());
+            }
+        }
+        Err(e) => {
+            eprintln!("cannot write generated tests: {e}");
+            return ExitCode::from(2);
+        }
+    }
+    if init_adapter && runner == model::Runner::CucumberJs {
+        let path = root.join(testgen::ADAPTER_PATH);
+        if path.exists() {
+            println!(
+                "kept {} (it exists; it is yours to edit)",
+                testgen::ADAPTER_PATH
+            );
+        } else {
+            let text = testgen::adapter_template(&spec, feature);
+            if let Err(e) = path
+                .parent()
+                .map_or(Ok(()), std::fs::create_dir_all)
+                .and_then(|_| std::fs::write(&path, text))
+            {
+                eprintln!("cannot write {}: {e}", path.display());
+                return ExitCode::from(2);
+            }
+            println!(
+                "wrote {} (template: map the steps onto your code)",
+                testgen::ADAPTER_PATH
+            );
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_test(spec_dir: &Path, feature: Option<String>) -> ExitCode {
+    let root = session::project_root(spec_dir);
+    let Some(feature) = feature.or_else(|| session::read_active(&root).map(|a| a.feature)) else {
+        eprintln!("no feature given and no active feature: run `tai test <FEATURE>`");
+        return ExitCode::from(2);
+    };
+    let Some(spec) = gated(spec_dir, &feature, "test") else {
+        return ExitCode::from(1);
+    };
+    match testrun::run(&spec, spec_dir, &feature, false) {
+        testrun::Outcome::NotConfigured => {
+            println!(
+                "no `tests:` in {}: nothing to run",
+                spec_dir.join("tai.yaml").display()
+            );
+            ExitCode::SUCCESS
+        }
+        testrun::Outcome::Passed => {
+            println!("tests for {feature}: OK");
+            ExitCode::SUCCESS
+        }
+        testrun::Outcome::Stale(files) => {
+            for f in &files {
+                eprintln!("{f}");
+            }
+            eprintln!(
+                "\ngenerated tests for {feature} are out of date: run `tai gen-tests {feature}`"
+            );
+            ExitCode::from(1)
+        }
+        testrun::Outcome::Failed {
+            command, status, ..
+        } => {
+            eprintln!("\ntests for {feature}: FAILED: `{command}` ({status})");
+            ExitCode::from(1)
         }
     }
 }
