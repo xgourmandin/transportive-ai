@@ -9,7 +9,7 @@ use std::process::{Command, Output, Stdio};
 
 const DRAFT: &str = r#"
   # A draft added by an agent.
-  - id: R-REFUND-004
+  - id: R-REFUND-099
     statement: Refunds are paid to the original payment method.
     kind: invariant
     decision: { refund_channel: original_method }
@@ -390,7 +390,7 @@ fn agents_cannot_approve() {
     );
     assert_eq!(d, "deny");
     assert!(
-        r.contains("R-REFUND-004") && r.contains("tai approve"),
+        r.contains("R-REFUND-099") && r.contains("tai approve"),
         "{r}"
     );
     // Adding approvers to a draft also counts.
@@ -460,9 +460,9 @@ fn edit_that_cannot_apply_is_left_to_the_tool() {
 #[test]
 fn bash_tai_approve_asks_the_human() {
     let p = Project::new();
-    let (d, r) = p.bash("tai approve R-REFUND-004 --by xavier");
+    let (d, r) = p.bash("tai approve R-REFUND-099 --by xavier");
     assert_eq!(d, "ask");
-    assert!(r.contains("R-REFUND-004") && r.contains("xavier"), "{r}");
+    assert!(r.contains("R-REFUND-099") && r.contains("xavier"), "{r}");
     assert_eq!(
         p.bash("cd . && ./target/debug/tai --spec spec approve R-1 --by=x")
             .0,
@@ -507,7 +507,7 @@ fn approve_edits_the_rule_in_place() {
     let p = Project::new();
     let text = p.read(RULES) + DRAFT;
     p.write(RULES, &text);
-    let out = p.tai(&["approve", "R-REFUND-004", "--by", "xavier"], "");
+    let out = p.tai(&["approve", "R-REFUND-099", "--by", "xavier"], "");
     assert!(out.status.success(), "{out:?}");
     let after = p.read(RULES);
     assert!(after.contains("# A draft added by an agent."));
@@ -527,7 +527,7 @@ fn approve_edits_the_rule_in_place() {
         "{check}"
     );
     // Idempotent.
-    let out = p.tai(&["approve", "R-REFUND-004", "--by", "xavier"], "");
+    let out = p.tai(&["approve", "R-REFUND-099", "--by", "xavier"], "");
     assert!(String::from_utf8(out.stdout)
         .unwrap()
         .contains("already approved"));
@@ -547,7 +547,7 @@ fn approve_appends_to_existing_approvers() {
             "status: draft # pending\n    approved_by:\n      - finance\n    precedence: 0\n",
         );
     p.write(RULES, &text);
-    let out = p.tai(&["approve", "R-REFUND-004", "--by", "xavier"], "");
+    let out = p.tai(&["approve", "R-REFUND-099", "--by", "xavier"], "");
     assert!(out.status.success(), "{out:?}");
     assert!(String::from_utf8(out.stdout).unwrap().contains("2 of 2"));
     let after = p.read(RULES);
@@ -564,7 +564,7 @@ fn approve_validates_the_approver_and_rule() {
     let p = Project::new();
     let text = p.read(RULES) + DRAFT;
     p.write(RULES, &text);
-    let out = p.tai(&["approve", "R-REFUND-004", "--by", "claude"], "");
+    let out = p.tai(&["approve", "R-REFUND-099", "--by", "claude"], "");
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8(out.stderr)
         .unwrap()

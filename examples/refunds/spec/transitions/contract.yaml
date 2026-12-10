@@ -3,6 +3,6 @@ transitions:
   - id: T-CONTRACT-UPGRADE
     from: contract.standard
     to: contract.prorated
-    carries: [duplicate_execution]
+    carries: [duplicate_execution, refund_bounds]
     changes: [refund_amount]
     reason: A customer moving to prorated billing keeps the no-double-refund guarantee.

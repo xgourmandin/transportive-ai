@@ -2,7 +2,7 @@
 feature:
   id: F-007
   intent: Expose POST /orders/{id}/refund
-  contexts: [contract.standard, contract.prorated]
-  decision_points: [refund_amount, duplicate_execution]
-  rules: [R-REFUND-001, R-REFUND-002, R-REFUND-003]
+  contexts: [contract.standard, contract.prorated, contract.prorated.used_up]
+  decision_points: [refund_amount, duplicate_execution, refund_bounds]
+  rules: [R-REFUND-001, R-REFUND-002, R-REFUND-003, R-REFUND-004, R-REFUND-005]
   open_questions: []

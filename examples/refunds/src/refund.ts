@@ -35,6 +35,10 @@ export class RefundService {
       return { rejected: "already_refunded" };
     }
     const refund = refundAmount(req);
+    // @rule R-REFUND-005: an executed refund stays between 0 and the amount paid.
+    if (!(refund >= 0 && refund <= req.paid)) {
+      throw new Error(`refund ${refund} is outside 0..${req.paid}`);
+    }
     this.executed.set(req.order, this.executedCount(req.order) + 1);
     return { refund };
   }
@@ -51,6 +55,10 @@ export function refundAmount(req: RefundRequest): number {
       const used = req.daysUsed;
       if (period === undefined || used === undefined) {
         throw new Error("prorated refund needs daysUsed and periodDays");
+      }
+      // @rule R-REFUND-004: once the period is used up, nothing is refunded.
+      if (used >= period) {
+        return 0;
       }
       return (req.paid * (period - used)) / period;
     }

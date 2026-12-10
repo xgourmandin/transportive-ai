@@ -120,7 +120,7 @@ fn refund_feature_content() {
         .collect();
     assert_eq!(
         rules.iter().map(|r| r.1).collect::<Vec<_>>(),
-        vec![2, 1, 1],
+        vec![3, 1, 1, 1, 3],
         "{rules:?}"
     );
     let s = &g.rules[2].scenarios[0];
@@ -152,7 +152,7 @@ fn cucumber_js_runner_files() {
     let inv = p.read("tests/spec/F-007.invariants.test.ts");
     for s in [
         "id: \"R-REFUND-001\",",
-        "contexts: [\"contract.standard\", \"contract.prorated\"],",
+        "contexts: [\"contract.standard\", \"contract.prorated\", \"contract.prorated.used_up\"],",
         "examples: [{\"order\":\"O1\",\"refunds_executed\":1}],",
         "must export invariants[",
         "fc.asyncProperty(inv.arbitrary",

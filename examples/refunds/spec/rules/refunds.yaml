@@ -38,3 +38,32 @@ rules:
     source: { type: doc, ref: "terms-of-sale.md#prorated" }
     status: approved
     approved_by: [xavier]
+
+  # Added for the gap days_used >= period_days (decided by Xavier, 2026-12-10).
+  - id: R-REFUND-004
+    statement: A prorated contract whose period is used up refunds nothing.
+    kind: contextual
+    applies_in: [contract.prorated.used_up]
+    decision: { refund_amount: zero }
+    examples:
+      - given: { paid: 120.00, days_used: 30, period_days: 30 }
+        when: request_refund
+        then: { refund: 0 }
+      - given: { paid: 120.00, days_used: 40, period_days: 30 }
+        when: request_refund
+        then: { refund: 0 }
+    source: { type: decision, ref: "project thread, 2026-12-10" }
+    status: approved
+    approved_by: [xavier]
+
+  - id: R-REFUND-005
+    statement: An executed refund is never negative and never exceeds the amount paid.
+    kind: invariant
+    decision: { refund_bounds: between_zero_and_paid }
+    examples:
+      - given: { paid: 0, days_used: 0, period_days: 30 }
+        when: request_refund
+        then: { refund: 0 }
+    source: { type: decision, ref: "project thread, 2026-12-10" }
+    status: approved
+    approved_by: [xavier]

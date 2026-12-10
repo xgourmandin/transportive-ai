@@ -47,7 +47,7 @@ export const adapter: Adapter = {
 };
 
 const contractType = (context: string): ContractType =>
-  context === "contract.prorated" ? "prorated" : "standard";
+  context.startsWith("contract.prorated") ? "prorated" : "standard";
 
 export const invariants: Invariants = {
   // R-REFUND-001: a refund for an order is executed at most once. For any
@@ -70,6 +70,20 @@ export const invariants: Invariants = {
         alreadyRefunded + refunds <= 1 &&
         results.every((r) => "refund" in r || r.rejected === "already_refunded")
       );
+    },
+  },
+  // R-REFUND-005: an executed refund is never negative and never exceeds
+  // the amount paid, whatever the days used, including past the period.
+  "R-REFUND-005": {
+    arbitrary: fc.record({
+      paid: fc.integer({ min: 0, max: 1_000_000 }),
+      period_days: fc.integer({ min: 1, max: 366 }),
+      days_used: fc.nat({ max: 1000 }),
+    }),
+    holds(f, context) {
+      const { service, request } = setUp({ ...f, "contract.type": contractType(context) });
+      const result = service.request(request);
+      return "refund" in result && result.refund >= 0 && result.refund <= request.paid;
     },
   },
 };

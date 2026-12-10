@@ -122,9 +122,10 @@ machine-readable diagnostics with stable codes (`E-GAP`, `E-CONFLICT`, ...).
 $ tai --spec examples/refunds/spec check --feature F-007
 Coverage for F-007:
 
-context           | refund_amount           | duplicate_execution
-contract.standard | full (R-REFUND-002)     | forbidden (R-REFUND-001)
-contract.prorated | prorated (R-REFUND-003) | forbidden (R-REFUND-001)
+context                   | refund_amount           | duplicate_execution      | refund_bounds
+contract.standard         | full (R-REFUND-002)     | forbidden (R-REFUND-001) | between_zero_and_paid (R-REFUND-005)
+contract.prorated         | prorated (R-REFUND-003) | forbidden (R-REFUND-001) | between_zero_and_paid (R-REFUND-005)
+contract.prorated.used_up | zero (R-REFUND-004)     | forbidden (R-REFUND-001) | between_zero_and_paid (R-REFUND-005)
 
 feature F-007: OK (0 warning(s))
 ```
