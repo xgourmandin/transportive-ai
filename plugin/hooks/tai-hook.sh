@@ -37,7 +37,7 @@ if [ -z "$bin" ]; then
   fi
   echo "tai hooks: the tai CLI is not installed, so edits in this tai project are blocked." \
     "Install it yourself (for example with ! in Claude Code):" \
-    "gh release download -R xgourmandin/transportive-ai -p install.sh -O - | sh" \
+    "curl -fsSL https://github.com/xgourmandin/transportive-ai/releases/latest/download/install.sh | sh" \
     "(or 'cargo install --git https://github.com/xgourmandin/transportive-ai tai'), then retry." \
     "Set TAI_BIN if it is installed elsewhere." >&2
   exit 2

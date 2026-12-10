@@ -55,27 +55,20 @@ The plugin's hooks call `tai`, so install it first.
 
 **Linux and macOS, with the installer.** It picks the right archive,
 checks it against `SHA256SUMS` and installs `tai` to `~/.local/bin` (or
-`--dir DIR`, or `$TAI_INSTALL_DIR`). While the repository is private,
-download through the GitHub CLI, signed in with access to the repository:
-
-```sh
-gh release download -R xgourmandin/transportive-ai -p install.sh -O - | sh
-# a specific version:
-gh release download v0.4.0 -R xgourmandin/transportive-ai -p install.sh -O - | sh -s -- --version v0.4.0
-```
-
-Once the repository is public, `curl` works without `gh`:
+`--dir DIR`, or `$TAI_INSTALL_DIR`):
 
 ```sh
 curl -fsSL https://github.com/xgourmandin/transportive-ai/releases/latest/download/install.sh | sh
+# a specific version:
+curl -fsSL https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/install.sh | sh -s -- --version v0.4.0
 ```
 
 **By hand** (any OS): download your platform's archive and `SHA256SUMS`,
 check, unpack, and put `tai` on your `PATH`:
 
 ```sh
-gh release download v0.4.0 -R xgourmandin/transportive-ai \
-  -p 'tai-v0.4.0-aarch64-apple-darwin.tar.gz' -p SHA256SUMS
+curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/tai-v0.4.0-aarch64-apple-darwin.tar.gz
+curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/SHA256SUMS
 grep aarch64-apple-darwin SHA256SUMS | shasum -a 256 --check   # Linux: sha256sum --check
 tar -xzf tai-v0.4.0-aarch64-apple-darwin.tar.gz
 mv tai ~/.local/bin/
@@ -106,17 +99,15 @@ your `tai`:
 /plugin install tai@transportive-ai
 ```
 
-Leave out `#v0.4.0` to follow `main` instead. Claude Code clones the
-repository with your own git credentials, so while it is private, sign in
-first (`gh auth login`, then `gh auth setup-git`). To move to a new release,
+Leave out `#v0.4.0` to follow `main` instead. To move to a new release,
 remove the marketplace and add it again at the new tag, or, if you follow
 `main`, run `/plugin marketplace update transportive-ai`. Each release bumps
 the plugin's `version`, which is how Claude Code notices the update.
 
-Without git access to the repository, use the zip from the release instead:
+Or, without the marketplace, use the zip from the release:
 
 ```sh
-gh release download v0.4.0 -R xgourmandin/transportive-ai -p 'tai-plugin-v0.4.0.zip'
+curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/tai-plugin-v0.4.0.zip
 unzip tai-plugin-v0.4.0.zip -d ~/.claude/tai-plugin
 claude --plugin-dir ~/.claude/tai-plugin
 ```
