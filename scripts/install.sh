@@ -7,10 +7,8 @@
 #   --dir      where to put the binary (default: $TAI_INSTALL_DIR or ~/.local/bin)
 #   --from     install from release assets already downloaded into DIR
 #
-# Downloads with the GitHub CLI (`gh`) when it is installed and signed in,
-# which also works while the repository is private. Otherwise it uses curl
-# against the public download URLs. The archive is always checked against
-# the release's SHA256SUMS before anything is installed.
+# Downloads the release assets with curl and checks the archive against the
+# release's SHA256SUMS before anything is installed.
 set -eu
 
 repo="xgourmandin/transportive-ai"
@@ -49,23 +47,17 @@ if [ -n "$from" ]; then
   [ -n "$version" ] || die "--from needs --version"
   cp "$from/tai-$version-$target.tar.gz" "$from/SHA256SUMS" "$tmp/" \
     || die "no tai-$version-$target.tar.gz or SHA256SUMS in $from"
-elif command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-  if [ -z "$version" ]; then
-    version=$(gh release view -R "$repo" --json tagName --jq .tagName) || die "no release found"
-  fi
-  gh release download "$version" -R "$repo" -D "$tmp" \
-    -p "tai-$version-$target.tar.gz" -p SHA256SUMS || die "download failed"
 else
-  command -v curl >/dev/null 2>&1 || die "needs gh (signed in) or curl"
+  command -v curl >/dev/null 2>&1 || die "needs curl"
   if [ -z "$version" ]; then
     # The latest release's URL redirects to /releases/tag/<tag>.
     url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest") \
-      || die "cannot find the latest release (a private repository needs gh)"
+      || die "cannot find the latest release"
     version=${url##*/}
   fi
   base="https://github.com/$repo/releases/download/$version"
   for f in "tai-$version-$target.tar.gz" SHA256SUMS; do
-    curl -fsSL -o "$tmp/$f" "$base/$f" || die "cannot download $base/$f (a private repository needs gh)"
+    curl -fsSL -o "$tmp/$f" "$base/$f" || die "cannot download $base/$f"
   done
 fi
 
