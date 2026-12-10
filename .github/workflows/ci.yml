@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  rust:
+    name: Format, lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+
+  spec:
+    name: Example spec and schemas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build tai
+        run: cargo build --locked
+      - name: Check the example spec (warnings fail)
+        run: ./target/debug/tai --spec examples/refunds/spec check --strict
+      - name: Gate the example feature
+        run: ./target/debug/tai --spec examples/refunds/spec check --feature F-007 --strict
+      - name: JSON Schemas match the Rust types
+        run: |
+          ./target/debug/tai schema --out schema
+          git diff --exit-code -- schema || {
+            echo "::error::schema/ is out of date. Run 'tai schema --out schema' and commit the result."
+            exit 1
+          }
+
+  plugin:
+    name: Plugin files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: JSON manifests parse
+        run: |
+          for f in .claude-plugin/marketplace.json plugin/.claude-plugin/plugin.json plugin/hooks/hooks.json; do
+            jq empty "$f" && echo "ok $f"
+          done
+      - name: Skills and agents have name and description
+        run: |
+          status=0
+          for f in plugin/skills/*/SKILL.md plugin/agents/*.md; do
+            head -n 1 "$f" | grep -qx -- '---' || { echo "::error file=$f::missing frontmatter"; status=1; continue; }
+            fm=$(awk 'NR>1 && /^---$/ {exit} NR>1 {print}' "$f")
+            for key in name description; do
+              printf '%s\n' "$fm" | grep -q "^$key:" || { echo "::error file=$f::frontmatter lacks '$key'"; status=1; }
+            done
+          done
+          exit $status
+      - name: Shellcheck hook wrapper
+        run: shellcheck plugin/hooks/tai-hook.sh
