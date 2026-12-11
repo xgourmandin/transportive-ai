@@ -10,6 +10,7 @@ use crate::check;
 use crate::load;
 use crate::model::Config;
 use crate::session::{self, Active};
+use crate::testgen;
 use crate::testrun;
 use serde::Deserialize;
 use serde_json::Value;
@@ -501,9 +502,11 @@ pub fn stop(g: &Guard, input: &HookInput) -> StopDecision {
             } => {
                 return StopDecision::Block(format!(
                     "The tests generated from the spec fail for {f}: `{command}` ({status}). \
-                     Fix the business code or the adapter (tests/tai-adapter.ts) so it calls the real \
+                     Fix the business code or the adapter ({}) so it calls the real \
                      code; never edit the generated tests. If a test looks wrong, the spec is wrong: \
                      tell the user instead of working around it. Output (tail):\n{}",
+                    testgen::adapter_path(testgen::configured_runner(&spec))
+                        .unwrap_or("the project's step definitions"),
                     testrun::tail(&output)
                 ));
             }

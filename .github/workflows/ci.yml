@@ -51,6 +51,8 @@ jobs:
         run: ./target/debug/tai --spec examples/refunds/spec check --feature F-007 --strict
       - name: Generated tests of the example are current
         run: ./target/debug/tai --spec examples/refunds/spec gen-tests F-007 --check
+      - name: Generated tests of the Python example are current
+        run: ./target/debug/tai --spec examples/refunds-python/spec gen-tests F-007 --check
       - name: Traces of the example are current
         run: ./target/debug/tai --spec examples/refunds/spec trace verify
       - name: Changed tagged code has a trace (pull requests)
@@ -86,6 +88,23 @@ jobs:
         run: npx cucumber-js
       - name: Invariant property tests (fast-check)
         run: node --test tests/spec/*.invariants.test.ts
+
+  python-example:
+    name: Python example (generated tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/refunds-python
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: examples/refunds-python/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Gherkin scenarios (pytest-bdd) and invariant property tests (Hypothesis)
+        run: python -m pytest
 
   plugin:
     name: Plugin files

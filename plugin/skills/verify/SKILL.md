@@ -14,7 +14,7 @@ Feature: $ARGUMENTS
 4. Launch the `tai-verifier` subagent. Give it only:
    - the context pack path: `.tai/context/$ARGUMENTS.md`
    - the diff to review: the git range or command (for example `git diff main...HEAD`, or `git diff` for uncommitted work)
-   - the adapter path, `tests/tai-adapter.ts`, if it exists
+   - the adapter path, `tests/tai-adapter.ts` or `tests/tai_adapter.py`, if it exists
    Do not pass your reasoning, plan or summary of the implementation: the verifier must judge the code against the pack alone.
 5. Report the verifier's tables as returned (rules; adapter findings), then the untagged spec-relevant code it found. Any `violated` or `not evidenced` rule, and any adapter finding, is a finding to fix (via `/tai:implement`) or a question for the human, not something to explain away. Passing generated tests do not outweigh an adapter finding: a hollow adapter makes them pass without testing anything.
 6. Record the trace, only if every rule is `satisfied`, there is no adapter finding and `tai test` passed:

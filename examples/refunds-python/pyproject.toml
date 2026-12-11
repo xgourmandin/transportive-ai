@@ -1,0 +1,12 @@
+[project]
+name = "tai-example-refunds-python"
+version = "0.0.0"
+description = "Reference Python implementation of the refunds example, tested by tai's generated Gherkin and property tests"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+# The business code is importable as `refunds`.
+pythonpath = ["src"]
+testpaths = ["tests"]
+# The generated conftest.py registers the scenario tags as markers.
+addopts = "--strict-markers"

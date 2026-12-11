@@ -44,12 +44,14 @@ enum Cmd {
     GenTests {
         feature: String,
         /// Runner to generate for (default: `tests.runner` in spec/tai.yaml, else cucumber-js).
+        /// cucumber-js: TypeScript; pytest-bdd: Python; none: .feature files only.
         #[arg(long, value_enum)]
         runner: Option<model::Runner>,
         /// Write nothing; exit 1 if the files on disk differ from what would be generated.
         #[arg(long)]
         check: bool,
-        /// Also write a starting tests/tai-adapter.ts if it does not exist (cucumber-js runner).
+        /// Also write a starting adapter if it does not exist: tests/tai-adapter.ts
+        /// (cucumber-js) or tests/tai_adapter.py (pytest-bdd).
         #[arg(long)]
         init_adapter: bool,
     },
@@ -212,7 +214,8 @@ fn run_start(spec_dir: &Path, feature: &str) -> ExitCode {
                 println!(
                     "Generated tests are locked: implement until `tai test {}` passes, writing only {} on the test side.",
                     active.feature,
-                    testgen::ADAPTER_PATH
+                    testgen::adapter_path(testgen::configured_runner(&spec))
+                        .unwrap_or("your step definitions for the .feature vocabulary")
                 );
             }
             println!("Implement only the rules in the context pack; tag code with `@rule <ID>`.");
@@ -295,15 +298,12 @@ fn run_gen_tests(
             return ExitCode::from(2);
         }
     }
-    if init_adapter && runner == model::Runner::CucumberJs {
-        let path = root.join(testgen::ADAPTER_PATH);
+    if let (true, Some(adapter)) = (init_adapter, testgen::adapter_path(runner)) {
+        let path = root.join(adapter);
         if path.exists() {
-            println!(
-                "kept {} (it exists; it is yours to edit)",
-                testgen::ADAPTER_PATH
-            );
+            println!("kept {adapter} (it exists; it is yours to edit)");
         } else {
-            let text = testgen::adapter_template(&spec, feature);
+            let text = testgen::adapter_template(&spec, feature, runner);
             if let Err(e) = path
                 .parent()
                 .map_or(Ok(()), std::fs::create_dir_all)
@@ -312,12 +312,10 @@ fn run_gen_tests(
                 eprintln!("cannot write {}: {e}", path.display());
                 return ExitCode::from(2);
             }
-            println!(
-                "wrote {} (template: map the steps onto your code)",
-                testgen::ADAPTER_PATH
-            );
+            println!("wrote {adapter} (template: map the steps onto your code)");
         }
     }
+
     ExitCode::SUCCESS
 }
 
