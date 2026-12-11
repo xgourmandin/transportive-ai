@@ -10,14 +10,19 @@
 //!   project's adapter), `tai-contract.ts` (the adapter's types) and
 //!   `<FEATURE>.invariants.test.ts` (fast-check properties for the
 //!   invariants, run with `node:test`).
+//! - for the `pytest-bdd` runner (see [`crate::testgen_py`]): `conftest.py`
+//!   (the vocabulary as pytest-bdd steps), `tai_contract.py`,
+//!   `test_<FEATURE>.py` (binds the `.feature`) and
+//!   `test_<FEATURE>_invariants.py` (Hypothesis properties).
 //!
-//! The project provides the adapter at [`ADAPTER_PATH`]; it is the only
+//! The project provides the adapter at [`adapter_path`]; it is the only
 //! test code the agent writes. Everything here is deterministic.
 
 use crate::engine;
 use crate::load::Spec;
 use crate::model::{Example, Rule, Runner};
 use crate::pack;
+use crate::testgen_py;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -25,8 +30,18 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-/// The adapter the project writes, relative to the project directory.
+/// The TypeScript adapter the project writes, relative to the project directory.
 pub const ADAPTER_PATH: &str = "tests/tai-adapter.ts";
+
+/// The adapter the project writes for `runner`, relative to the project
+/// directory; `None` for the `none` runner (no generated step definitions).
+pub fn adapter_path(runner: Runner) -> Option<&'static str> {
+    match runner {
+        Runner::CucumberJs => Some(ADAPTER_PATH),
+        Runner::PytestBdd => Some(testgen_py::ADAPTER_PATH),
+        Runner::None => None,
+    }
+}
 
 /// The fixed step vocabulary of the generated `.feature` files.
 pub const STEPS_DOC: &str = "\
@@ -78,19 +93,23 @@ pub fn generate(spec: &Spec, feature: &str, runner: Runner) -> Result<Vec<GenFil
         path: dir.join(format!("{feature}.feature")),
         content: gherkin,
     }];
-    if runner == Runner::CucumberJs {
-        files.push(GenFile {
-            path: dir.join("steps.ts"),
-            content: steps_ts(&dir),
-        });
-        files.push(GenFile {
-            path: dir.join("tai-contract.ts"),
-            content: CONTRACT_TS.to_string(),
-        });
-        files.push(GenFile {
-            path: dir.join(format!("{feature}.invariants.test.ts")),
-            content: invariants_ts(spec, &p, &governs, &dir),
-        });
+    match runner {
+        Runner::CucumberJs => {
+            files.push(GenFile {
+                path: dir.join("steps.ts"),
+                content: steps_ts(&dir),
+            });
+            files.push(GenFile {
+                path: dir.join("tai-contract.ts"),
+                content: CONTRACT_TS.to_string(),
+            });
+            files.push(GenFile {
+                path: dir.join(format!("{feature}.invariants.test.ts")),
+                content: invariants_ts(spec, &p, &governs, &dir),
+            });
+        }
+        Runner::PytestBdd => files.extend(testgen_py::files(spec, &p, &governs, &dir)),
+        Runner::None => {}
     }
     Ok(files)
 }
@@ -141,16 +160,16 @@ fn governing(p: &pack::Pack) -> BTreeMap<String, Vec<String>> {
     out
 }
 
-fn one_line(s: &str) -> String {
+pub(crate) fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A value as a JSON literal: numbers bare, strings in double quotes.
-fn lit(v: &Value) -> String {
+pub(crate) fn lit(v: &Value) -> String {
     serde_json::to_string(v).expect("JSON values serialize")
 }
 
-fn quoted(s: &str) -> String {
+pub(crate) fn quoted(s: &str) -> String {
     lit(&Value::String(s.to_string()))
 }
 
@@ -314,7 +333,7 @@ fn feature_file(spec: &Spec, p: &pack::Pack, governs: &BTreeMap<String, Vec<Stri
 
 /// Relative ES module specifier from directory `from` to file `to` (both
 /// relative to the project directory).
-fn import_path(from: &Path, to: &Path) -> String {
+pub(crate) fn import_path(from: &Path, to: &Path) -> String {
     let norm = |p: &Path| -> Vec<String> {
         p.components()
             .filter_map(|c| match c {
@@ -525,9 +544,16 @@ for (const rule of RULES) {
     s
 }
 
-/// A starting point for [`ADAPTER_PATH`], written by
+/// A starting point for the runner's [`adapter_path`], written by
 /// `tai gen-tests --init-adapter` only if the file does not exist.
-pub fn adapter_template(spec: &Spec, feature: &str) -> String {
+pub fn adapter_template(spec: &Spec, feature: &str, runner: Runner) -> String {
+    match runner {
+        Runner::PytestBdd => testgen_py::adapter_template(spec, feature),
+        _ => adapter_template_ts(spec, feature),
+    }
+}
+
+fn adapter_template_ts(spec: &Spec, feature: &str) -> String {
     let dir = generated_dir(spec);
     let contract = import_path(
         Path::new(ADAPTER_PATH).parent().unwrap(),

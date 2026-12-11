@@ -125,6 +125,11 @@
           "const": "cucumber-js"
         },
         {
+          "description": "Python: pytest-bdd step definitions and Hypothesis property tests (pytest).",
+          "type": "string",
+          "const": "pytest-bdd"
+        },
+        {
           "description": "Only the language-agnostic `.feature` files.",
           "type": "string",
           "const": "none"

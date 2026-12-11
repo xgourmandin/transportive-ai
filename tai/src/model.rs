@@ -49,6 +49,8 @@ pub enum Runner {
     /// TypeScript: cucumber-js step definitions and fast-check property tests (node:test).
     #[default]
     CucumberJs,
+    /// Python: pytest-bdd step definitions and Hypothesis property tests (pytest).
+    PytestBdd,
     /// Only the language-agnostic `.feature` files.
     None,
 }

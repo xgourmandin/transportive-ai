@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../schema/tai.schema.json
+# The refunds example in Python. The rules, contexts, transitions and
+# features are those of examples/refunds (symlinked): one spec, two stacks.
+approvers:
+  default: { required: 1, people: [xavier] }
+# Generated tests (tai gen-tests) and how to run them (tai test, Stop hook).
+# Commands run from the project directory (examples/refunds-python).
+tests:
+  runner: pytest-bdd
+  commands:
+    - python -m pytest

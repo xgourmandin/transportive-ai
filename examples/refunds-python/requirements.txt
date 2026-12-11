@@ -1,0 +1,4 @@
+# Test dependencies of the generated tests (tests/spec/), pinned.
+pytest==9.2.0
+pytest-bdd==9.0.1
+hypothesis==6.173.0
