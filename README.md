@@ -60,17 +60,17 @@ checks it against `SHA256SUMS` and installs `tai` to `~/.local/bin` (or
 ```sh
 curl -fsSL https://github.com/xgourmandin/transportive-ai/releases/latest/download/install.sh | sh
 # a specific version:
-curl -fsSL https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/install.sh | sh -s -- --version v0.4.0
+curl -fsSL https://github.com/xgourmandin/transportive-ai/releases/download/v0.5.0/install.sh | sh -s -- --version v0.5.0
 ```
 
 **By hand** (any OS): download your platform's archive and `SHA256SUMS`,
 check, unpack, and put `tai` on your `PATH`:
 
 ```sh
-curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/tai-v0.4.0-aarch64-apple-darwin.tar.gz
-curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/SHA256SUMS
+curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.5.0/tai-v0.5.0-aarch64-apple-darwin.tar.gz
+curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.5.0/SHA256SUMS
 grep aarch64-apple-darwin SHA256SUMS | shasum -a 256 --check   # Linux: sha256sum --check
-tar -xzf tai-v0.4.0-aarch64-apple-darwin.tar.gz
+tar -xzf tai-v0.5.0-aarch64-apple-darwin.tar.gz
 mv tai ~/.local/bin/
 tai --version
 ```
@@ -95,11 +95,11 @@ From the marketplace in this repository, pinned to the release that matches
 your `tai`:
 
 ```
-/plugin marketplace add xgourmandin/transportive-ai#v0.4.0
+/plugin marketplace add xgourmandin/transportive-ai#v0.5.0
 /plugin install tai@transportive-ai
 ```
 
-Leave out `#v0.4.0` to follow `main` instead. To move to a new release,
+Leave out `#v0.5.0` to follow `main` instead. To move to a new release,
 remove the marketplace and add it again at the new tag, or, if you follow
 `main`, run `/plugin marketplace update transportive-ai`. Each release bumps
 the plugin's `version`, which is how Claude Code notices the update.
@@ -107,8 +107,8 @@ the plugin's `version`, which is how Claude Code notices the update.
 Or, without the marketplace, use the zip from the release:
 
 ```sh
-curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.4.0/tai-plugin-v0.4.0.zip
-unzip tai-plugin-v0.4.0.zip -d ~/.claude/tai-plugin
+curl -fLO https://github.com/xgourmandin/transportive-ai/releases/download/v0.5.0/tai-plugin-v0.5.0.zip
+unzip tai-plugin-v0.5.0.zip -d ~/.claude/tai-plugin
 claude --plugin-dir ~/.claude/tai-plugin
 ```
 
