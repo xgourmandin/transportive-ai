@@ -44,14 +44,14 @@ enum Cmd {
     GenTests {
         feature: String,
         /// Runner to generate for (default: `tests.runner` in spec/tai.yaml, else cucumber-js).
-        /// cucumber-js: TypeScript; pytest-bdd: Python; none: .feature files only.
+        /// cucumber-js: TypeScript; pytest-bdd: Python; cucumber-jvm: Kotlin; none: .feature files only.
         #[arg(long, value_enum)]
         runner: Option<model::Runner>,
         /// Write nothing; exit 1 if the files on disk differ from what would be generated.
         #[arg(long)]
         check: bool,
         /// Also write a starting adapter if it does not exist: tests/tai-adapter.ts
-        /// (cucumber-js) or tests/tai_adapter.py (pytest-bdd).
+        /// (cucumber-js), tests/tai_adapter.py (pytest-bdd) or tests/TaiAdapter.kt (cucumber-jvm).
         #[arg(long)]
         init_adapter: bool,
     },

@@ -130,6 +130,11 @@
           "const": "pytest-bdd"
         },
         {
+          "description": "Kotlin: Cucumber-JVM step definitions and kotest property tests (JUnit Platform).",
+          "type": "string",
+          "const": "cucumber-jvm"
+        },
+        {
           "description": "Only the language-agnostic `.feature` files.",
           "type": "string",
           "const": "none"

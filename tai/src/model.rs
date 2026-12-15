@@ -51,6 +51,8 @@ pub enum Runner {
     CucumberJs,
     /// Python: pytest-bdd step definitions and Hypothesis property tests (pytest).
     PytestBdd,
+    /// Kotlin: Cucumber-JVM step definitions and kotest property tests (JUnit Platform).
+    CucumberJvm,
     /// Only the language-agnostic `.feature` files.
     None,
 }

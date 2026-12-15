@@ -13,6 +13,7 @@ pub mod model;
 pub mod pack;
 pub mod session;
 pub mod testgen;
+pub mod testgen_kt;
 pub mod testgen_py;
 pub mod testrun;
 pub mod trace;
