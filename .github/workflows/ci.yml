@@ -53,6 +53,8 @@ jobs:
         run: ./target/debug/tai --spec examples/refunds/spec gen-tests F-007 --check
       - name: Generated tests of the Python example are current
         run: ./target/debug/tai --spec examples/refunds-python/spec gen-tests F-007 --check
+      - name: Generated tests of the Kotlin example are current
+        run: ./target/debug/tai --spec examples/refunds-kotlin/spec gen-tests F-007 --check
       - name: Traces of the example are current
         run: ./target/debug/tai --spec examples/refunds/spec trace verify
       - name: Changed tagged code has a trace (pull requests)
@@ -105,6 +107,22 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Gherkin scenarios (pytest-bdd) and invariant property tests (Hypothesis)
         run: python -m pytest
+
+  kotlin-example:
+    name: Kotlin example (generated tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/refunds-kotlin
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Gherkin scenarios (Cucumber-JVM) and invariant property tests (kotest)
+        run: ./gradlew test --console=plain
 
   plugin:
     name: Plugin files

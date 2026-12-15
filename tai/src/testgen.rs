@@ -14,6 +14,10 @@
 //!   (the vocabulary as pytest-bdd steps), `tai_contract.py`,
 //!   `test_<FEATURE>.py` (binds the `.feature`) and
 //!   `test_<FEATURE>_invariants.py` (Hypothesis properties).
+//! - for the `cucumber-jvm` runner (see [`crate::testgen_kt`]): `TaiSteps.kt`
+//!   (the vocabulary as Cucumber-JVM steps, in Kotlin), `TaiContract.kt`,
+//!   `TaiCucumberTest.kt` (the JUnit Platform suite running the `.feature`
+//!   files) and `<FEATURE>InvariantsTest.kt` (kotest properties).
 //!
 //! The project provides the adapter at [`adapter_path`]; it is the only
 //! test code the agent writes. Everything here is deterministic.
@@ -22,6 +26,7 @@ use crate::engine;
 use crate::load::Spec;
 use crate::model::{Example, Rule, Runner};
 use crate::pack;
+use crate::testgen_kt;
 use crate::testgen_py;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -39,6 +44,7 @@ pub fn adapter_path(runner: Runner) -> Option<&'static str> {
     match runner {
         Runner::CucumberJs => Some(ADAPTER_PATH),
         Runner::PytestBdd => Some(testgen_py::ADAPTER_PATH),
+        Runner::CucumberJvm => Some(testgen_kt::ADAPTER_PATH),
         Runner::None => None,
     }
 }
@@ -109,6 +115,7 @@ pub fn generate(spec: &Spec, feature: &str, runner: Runner) -> Result<Vec<GenFil
             });
         }
         Runner::PytestBdd => files.extend(testgen_py::files(spec, &p, &governs, &dir)),
+        Runner::CucumberJvm => files.extend(testgen_kt::files(spec, &p, &governs, &dir)),
         Runner::None => {}
     }
     Ok(files)
@@ -549,6 +556,7 @@ for (const rule of RULES) {
 pub fn adapter_template(spec: &Spec, feature: &str, runner: Runner) -> String {
     match runner {
         Runner::PytestBdd => testgen_py::adapter_template(spec, feature),
+        Runner::CucumberJvm => testgen_kt::adapter_template(spec, feature),
         _ => adapter_template_ts(spec, feature),
     }
 }

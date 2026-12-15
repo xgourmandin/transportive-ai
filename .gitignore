@@ -3,3 +3,6 @@ node_modules/
 __pycache__/
 .hypothesis/
 .pytest_cache/
+.gradle/
+.kotlin/
+examples/refunds-kotlin/build/
